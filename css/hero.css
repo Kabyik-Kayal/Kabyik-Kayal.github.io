@@ -178,24 +178,27 @@ section#hero {
 .hero-greeting {
     display: flex;
     align-items: center;
-    gap: 15px;
+    gap: 0;
     margin-bottom: 20px;
 }
 
-.greeting-line {
-    width: 40px;
-    height: 2px;
-    background: var(--border-0);
-    display: block;
+.greeting-quote-mark {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 2.6rem;
+    font-weight: 700;
+    line-height: 0.5;
+    color: var(--text-0);
+    flex-shrink: 0;
+    margin-right: -8px;
 }
 
 .greeting-text {
-    font-size: 0.9rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 3px;
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
     color: var(--text-1);
-    font-family: 'Courier New', Courier, monospace;
+    font-family: 'Dancing Script', cursive;
+    padding-top: 4px;
 }
 
 .hero-text h1 {
@@ -466,13 +469,14 @@ section#hero {
         margin-bottom: 10px;
     }
     
-    .greeting-line {
-        width: 30px;
+    .greeting-quote-mark {
+        font-size: 2rem;
+        margin-right: -6px;
     }
-    
+
     .greeting-text {
-        font-size: 0.75rem;
-        letter-spacing: 2px;
+        font-size: 1.1rem;
+        letter-spacing: 0.3px;
     }
     
     .hero-text h1 {
