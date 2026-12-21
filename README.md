@@ -1,4 +1,4 @@
-# https://www.kabyik.dev
+# https://www.kabyik.in
 
 Welcome to my portfolio website! I'm Kabyik Kayal
 

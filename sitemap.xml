@@ -6,25 +6,25 @@
             http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
 
 <url>
-  <loc>https://kabyik.dev/</loc>
+  <loc>https://www.kabyik.in/</loc>
   <lastmod>2026-01-03T00:00:00+00:00</lastmod>
   <changefreq>monthly</changefreq>
   <priority>1.00</priority>
 </url>
 <url>
-  <loc>https://kabyik.dev/index.html</loc>
+  <loc>https://www.kabyik.in/index.html</loc>
   <lastmod>2026-01-03T00:00:00+00:00</lastmod>
   <changefreq>monthly</changefreq>
   <priority>0.95</priority>
 </url>
 <url>
-  <loc>https://kabyik.dev/blogs/blogs_page.html</loc>
+  <loc>https://www.kabyik.in/blogs/blogs_page.html</loc>
   <lastmod>2026-01-03T00:00:00+00:00</lastmod>
   <changefreq>weekly</changefreq>
   <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://kabyik.dev/assets/resume.pdf</loc>
+  <loc>https://www.kabyik.in/assets/resume.pdf</loc>
   <lastmod>2025-12-29T00:00:00+00:00</lastmod>
   <changefreq>yearly</changefreq>
   <priority>0.75</priority>
