@@ -124,8 +124,9 @@ void main(){
   o = vec4(haze(c, vW), 0.);
 }`;
 
-function build(positions, leaf, index, extra = {}) {
+function build(positions, leaf, index, extra = {}, more = []) {
   const g = new THREE.BufferGeometry();
+  if (more.length) plainer(g, index, more);
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute('aLeaf', new THREE.Float32BufferAttribute(leaf, 1));
   for (const [name, [array, size]] of Object.entries(extra)) g.setAttribute(name, new THREE.Float32BufferAttribute(array, size));
@@ -133,38 +134,51 @@ function build(positions, leaf, index, extra = {}) {
   return g;
 }
 
+/* Far off, and in the water, a leaf is hardly a dot across: there each is one triangle as large as its two were, and the
+   patch behind them has half the corners. These plain shapes follow the fine ones in the same list (focus chooses) */
+const plainer = (g, idx, more) => { g.userData.fine = idx.length; g.userData.plain = more.length; idx.push(...more); };
+
 /* the underpainting of a dab: one ragged patch of colour behind the strokes, so no specks of sky show between them */
-function under(R, pos, leaf, idx, wide, high, t) {
-  const at = pos.length / 3, n = small ? 12 : 26;
+function under(R, pos, leaf, idx, wide, high, t, n = small ? 12 : 26) {
+  const at = pos.length / 3;
   pos.push(0, 0, -0.04); leaf.push(t);
   for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, q = (k % 2 ? 0.74 : 1.04) + R() * 0.16; pos.push(Math.cos(a) * wide * q, Math.sin(a) * high * q, -0.04); leaf.push(t); idx.push(at, at + 1 + k, at + 1 + ((k + 1) % n)); }
 }
 
 /* a dab of foliage reaching toward +x, about one unit across: many small leaves, each just a pointed stroke */
 function leafSpray(seed) {
-  const R = rng(seed), pos = [], leaf = [], idx = [];
+  const R = rng(seed), pos = [], leaf = [], idx = [], more = [];
   under(R, pos, leaf, idx, 0.36, 0.30, -0.4);
+  if (!small) under(rng(seed + 90), pos, leaf, more, 0.36, 0.30, -0.4, 14);
   for (let i = 0; i < (small ? 18 : 27); i++) {
     const f = R() * 2 - 1, out = Math.sqrt(R()), spread = f * (1.9 - out * 0.9), bx = -0.42 + Math.cos(spread) * out * 0.62, by = Math.sin(spread) * out * 0.50;
     const dir = spread * 0.75 + (R() - 0.5) * 1.1, len = (0.20 + R() * 0.12) * (small ? 1.2 : 1), wide = len * (0.20 + R() * 0.07), c = Math.cos(dir), s = Math.sin(dir), z = (0.5 - out) * 0.16 + R() * 0.03, t = R(), base = pos.length / 3;
     for (const [u, v] of [[0, 0], [0.42, 1], [1, 0], [0.5, -1]]) { pos.push(bx + c * u * len - s * v * wide, by + s * u * len + c * v * wide, z); leaf.push(t); }
     idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    if (!small) {
+      for (const [u, v] of [[0.06, 1], [1.06, 0], [0.06, -1]]) { pos.push(bx + c * u * len - s * v * wide, by + s * u * len + c * v * wide, z); leaf.push(t); }
+      more.push(base + 4, base + 6, base + 5);
+    }
   }
-  return build(pos, leaf, idx);
+  return build(pos, leaf, idx, {}, more);
 }
 
 /* a knot of five-petalled blossoms, ragged toward +x */
 function blossomSpray(seed, far = false) {
-  const R = rng(seed), pos = [], leaf = [], idx = [];
+  const R = rng(seed), pos = [], leaf = [], idx = [], more = [];
   if (far) {
     under(R, pos, leaf, idx, 0.31, 0.235, -0.5);
+    if (!small) under(rng(seed + 90), pos, leaf, more, 0.31, 0.235, -0.5, 14);
     /* the same knot from a distance: fewer, larger blossoms, each a plain star */
     for (let i = 0; i < 9; i++) {
       const a = i * 2.39996 + R() * 0.6, r = Math.sqrt((i + 0.4) / 9), x = Math.cos(a) * r * 0.40, y = Math.sin(a) * r * 0.30, z = (0.3 - r * r * 0.3) * 0.3, size = 0.15 + R() * 0.05, spin = R() * 6.28, t = R(), base = pos.length / 3;
       for (let k = 0; k < 10; k++) { const p = spin + k * 0.62832, q = size * (k % 2 ? 0.62 : 1.06); pos.push(x + Math.cos(p) * q, y + Math.sin(p) * q * 0.85, z); leaf.push(t); }
       for (let k = 1; k < 9; k++) idx.push(base, base + k, base + k + 1);
+      if (small) continue;
+      for (let k = 0; k < 5; k++) { const p = spin + k * 1.25664, q = size * 0.9; pos.push(x + Math.cos(p) * q, y + Math.sin(p) * q * 0.85, z); leaf.push(t); }
+      for (let k = 1; k < 4; k++) more.push(base + 10, base + 10 + k, base + 11 + k);
     }
-    return build(pos, leaf, idx);
+    return build(pos, leaf, idx, {}, more);
   }
   under(R, pos, leaf, idx, 0.31, 0.235, -0.5);
   for (let i = 0; i < 15; i++) {
@@ -187,8 +201,19 @@ function blossomSpray(seed, far = false) {
 }
 
 /* blossom is drawn petal by petal only close by, and plainly everywhere else and in the water's reflection */
-const knots = [], heaps = [];   /* heaps: on a phone, leaves of which the water and far-off places show only some */
-export function focus(camera, mirrored) {
+export const lean = { on: false };   /* a card that cannot keep up is given the plain shapes sooner */
+const knots = [], heaps = [], both = [];   /* heaps: on a phone, leaves of which the water and far-off places show only some. both: leaves with a fine and a plain shape */
+export function focus(camera, mirrored) {   /* no camera: everything in full, for the shadows */
+  if (!camera) {
+    for (const { g } of both) g.setDrawRange(0, g.userData.fine);
+    for (const { g } of heaps) g.setDrawRange(0, Infinity);
+    return;
+  }
+  for (const { mesh, g, from } of both) {
+    const s = mesh.boundingSphere, { fine, plain } = g.userData;
+    if (mirrored || camera.position.distanceTo(s.center) - s.radius > (lean.on ? from * 0.3 : from)) g.setDrawRange(fine, plain);
+    else g.setDrawRange(0, fine);
+  }
   for (const { mesh, g, n, far } of heaps) {
     const s = mesh.boundingSphere, few = mirrored || !far && camera.position.distanceTo(s.center) - s.radius > 32;
     g.setDrawRange(0, few ? Math.round(n * 0.2) * 3 : Infinity);   /* in whole triangles */
@@ -231,7 +256,7 @@ export function clumpFoliage(clumps, seed = 0) {
   }
   const mat = (nearMat ||= material(nearVertex, nearFragment, { uRamp }, { side: THREE.DoubleSide }));
   const group = new THREE.Group();
-  const box = new THREE.Box3();
+  const box = new THREE.Box3(), big1 = Math.min(1, Math.max(...clumps.map((k) => (k.leaf ? k.leaf / 0.7 : 1))));   /* the leaves of potted plants and vines are smaller: gone plain sooner */
   for (const k of clumps) box.expandByPoint(k.p);
   const ball = box.getBoundingSphere(new THREE.Sphere());
   ball.radius += 3;
@@ -248,10 +273,12 @@ export function clumpFoliage(clumps, seed = 0) {
     mesh.boundingSphere = ball;
     group.add(mesh);
     if (small && !v.far) heaps.push({ mesh, g: v.geo, n: v.geo.index.count });
+    if (v.geo.userData.plain) both.push({ mesh, g: v.geo, from: 40 * big1 });
     if (v.far) {
       for (const name of Object.keys(arrays)) v.far.setAttribute(name, v.geo.attributes[name]);
       const plain = new THREE.InstancedMesh(v.far, mat, v.list.length);
       if (small) heaps.push({ mesh: plain, g: v.far, n: v.far.index.count });
+      else both.push({ mesh: plain, g: v.far, from: 32 * big1 });
       plain.instanceMatrix = mesh.instanceMatrix;
       plain.boundingSphere = ball;
       mesh.visible = false;
@@ -264,7 +291,7 @@ export function clumpFoliage(clumps, seed = 0) {
 
 /* distant broadleaf: a heap of lobes, each thick with small pointed leaves, one unit in radius. leaf: how long each is */
 function farCrown(seed, n, leafSize) {
-  const R = rng(seed), pos = [], leaf = [], idx = [], out = [];
+  const R = rng(seed), pos = [], leaf = [], idx = [], out = [], more = [];
   const lobes = [[0, 0.1, 0, 0.72], [0.66, -0.2, 0.15, 0.46], [-0.62, -0.12, -0.2, 0.5], [0.1, 0.66, 0.05, 0.5], [-0.12, -0.18, 0.64, 0.46], [0.2, -0.2, -0.64, 0.45], [-0.42, 0.42, 0.34, 0.4], [0.46, 0.36, -0.3, 0.4], [0.42, 0.22, 0.5, 0.36], [-0.3, 0.3, -0.52, 0.38]];
   const d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), big = new THREE.Vector3();
   const share = lobes.map((l) => l[3] ** 2), all = share.reduce((x, y) => x + y, 0);
@@ -289,8 +316,11 @@ function farCrown(seed, n, leafSize) {
       out.push(big.x, big.y, big.z, ao);
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    if (small) continue;
+    for (const [u, w] of [[-0.88, 1], [1.12, 0], [-0.88, -1]]) { pos.push(x + a.x * u + b.x * w, y + a.y * u + b.y * w, z + a.z * u + b.z * w); leaf.push(t); out.push(big.x, big.y, big.z, ao); }
+    more.push(base + 4, base + 5, base + 6);
   }
-  return build(pos, leaf, idx, { aOut: [out, 4] });
+  return build(pos, leaf, idx, { aOut: [out, 4] }, more);
 }
 
 /* distant fir: skirts of drooping needles, each with a ragged hem, one above the other; two units tall */
@@ -323,6 +353,7 @@ export function farTrees(trees) {
     mesh.computeBoundingSphere();
     mesh.boundingSphere.radius += 1;   /* and room to sway */
     if (small && geo.userData.heap) heaps.push({ mesh, g: geo, n: geo.index.count, far: true });
+    if (geo.userData.plain) both.push({ mesh, g: geo, from: geo.userData.from });
     group.add(mesh);
   };
   /* wood by wood, so that those out of sight cost nothing */
@@ -341,7 +372,7 @@ export function farTrees(trees) {
         const own = new THREE.BufferGeometry(), inst = new Float32Array(part.length * 4);
         for (const name of Object.keys(geo.attributes)) own.setAttribute(name, geo.attributes[name]);
         own.setIndex(geo.index);
-        own.userData.heap = pine || detail > 0;
+        own.userData = { ...geo.userData, heap: pine || detail > 0, from: [9999, 50, 40][detail] };
         part.forEach((i, k) => inst.set([tint[i], 0, 0, KIND[list[i].kind]], k * 4));
         own.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4));
         add(own, part, (i) => {

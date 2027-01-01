@@ -396,6 +396,7 @@ function castShadows() {
        #endif
        gl_Position = projectionMatrix*viewMatrix*modelMatrix*p; }`,
     `out vec4 o; void main(){ o = vec4(1.); }`, {}, { side: THREE.DoubleSide });
+  focus(null);
   scene.overrideMaterial = caster;
   U.uShadow.value = null;
   renderer.setRenderTarget(shadowTarget);

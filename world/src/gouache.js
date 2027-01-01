@@ -1,6 +1,7 @@
 /* Two things worked out once, as the valley loads: the brushwork every surface is painted with, and how much open sky
    each spot of ground sees. Both are plain pictures afterwards, so they cost next to nothing to look at. */
 import * as THREE from 'three';
+import { focus } from './foliage.js';
 import { U, material, rng, height, SKY_BOX, LAND, NOISE_GLSL } from './shared.js';
 
 /* a square of poster colour that repeats without a seam: thousands of bristled strokes, broad ones under fine ones.
@@ -141,6 +142,7 @@ export async function openSky(renderer, scene, caster, { small, rest }) {
     scene.overrideMaterial = caster;
     U.uShadow.value = null;
     renderer.setRenderTarget(depth);
+    focus(null);
     renderer.render(scene, cam);
     scene.overrideMaterial = null;
     U.uShadow.value = shadow;

@@ -40,6 +40,7 @@ function patches(base, attrs, count, where, mat, cell = 13, reach = 1.2) {
     });
     list.forEach((i) => box.expandByPoint(v.set(...where(i))));
     const geo = instanced(base, part, list.length);
+    geo.userData = base.userData;
     for (const name of Object.keys(base.attributes)) if (!geo.attributes[name]) geo.setAttribute(name, base.attributes[name]);
     geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     geo.boundingSphere.radius += reach;
@@ -47,6 +48,8 @@ function patches(base, attrs, count, where, mat, cell = 13, reach = 1.2) {
     mesh.onBeforeRender = (_, __, camera) => {
       const d = camera.position.distanceTo(ball.center) - ball.radius;
       geo.instanceCount = Math.ceil(all * Math.min(1, Math.max(0.3, 1.35 - d / 32)));
+      const { fine, plain, from } = geo.userData;   /* beyond from, a shape with fewer corners, not half a dot off the other */
+      if (plain) { if (d > from) geo.setDrawRange(fine, plain); else geo.setDrawRange(0, fine); }
     };
     group.add(mesh);
   }
@@ -65,6 +68,8 @@ export function grass(density = 1) {
   for (let i = 0; i < SEG - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   idx.push((SEG - 1) * 2, (SEG - 1) * 2 + 1, SEG * 2);
   const base = new THREE.BufferGeometry();
+  base.userData = { fine: idx.length, plain: 9, from: 14 };
+  idx.push(0, 1, 4, 1, 5, 4, 4, 5, 8);
   base.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   base.setIndex(idx);
 
@@ -182,7 +187,7 @@ export function tufts(density = 1) {
 /* one flower: a stem with leaves, and a head of shaped petals. Across, everything is in head radii; up the stem,
    y runs 0 to 1 and is stretched to the plant's height. aPart: 0 stem and leaf, 1 petal, 2 heart. aHead: 1 above the stem. */
 function bloom(kind) {
-  const pos = [], part = [], head = [], shade = [], idx = [];
+  const pos = [], part = [], head = [], shade = [], idx = [], more = [];
   const put = (x, y, z, k, h, t) => { pos.push(x, y, z); part.push(k); head.push(h); shade.push(t); return pos.length / 3 - 1; };
   /* a pointed blade: base, two creased rings, tip */
   const blade = (a, from, to, wide, y0, y1, cup, k, h) => {
@@ -198,16 +203,20 @@ function bloom(kind) {
     idx.push(root, m[0], m[1], root, m[1], m[2]);
     for (let i = 0; i < ring.length - 1; i++) for (let e = 0; e < 2; e++) idx.push(ring[i][e], ring[i + 1][e], ring[i + 1][e + 1], ring[i][e], ring[i + 1][e + 1], ring[i][e + 1]);
     idx.push(n[0], end, n[1], n[1], end, n[2]);
+    /* the same outline without its crease */
+    const w = h ? ring.slice(-2) : ring;
+    more.push(root, w[0][0], w[0][2], w[0][0], w[1][0], w[1][2], w[0][0], w[1][2], w[0][2], w[1][0], end, w[1][2]);
   };
   const heart = (r, y, lift) => {
     const top = put(0, y + lift, 0, 2, 1, 1), rim = [];
     for (let i = 0; i < 7; i++) rim.push(put(Math.cos(i * 0.898) * r, y, Math.sin(i * 0.898) * r, 2, 1, 0.3));
-    for (let i = 0; i < 7; i++) idx.push(top, rim[(i + 1) % 7], rim[i]);
+    for (let i = 0; i < 7; i++) { idx.push(top, rim[(i + 1) % 7], rim[i]); more.push(top, rim[(i + 1) % 7], rim[i]); }
   };
   for (let i = 0; i < 3; i++) {   /* the stem, three thin sides */
     const a = i * 2.094, b = a + 2.094, w = 0.09;
     const v = [[a, 0], [b, 0], [b, 1], [a, 1]].map(([g, y]) => put(Math.cos(g) * w, y, Math.sin(g) * w, 0, 0, y));
     idx.push(v[0], v[1], v[2], v[0], v[2], v[3]);
+    more.push(v[0], v[1], v[2], v[0], v[2], v[3]);
   }
   for (let i = 0; i < 3; i++) blade(i * 2.3 + kind, 0.05, kind === 4 ? 1.5 : 1.25, 0.2, 0.05 + i * 0.14, 0.3 + i * 0.15, -0.05, 0, 0);
   const ring = (n, from, to, wide, y0, y1, cup, turn = 0) => { for (let i = 0; i < n; i++) blade((i / n) * Math.PI * 2 + turn, from, to, wide, y0, y1, cup, 1, 1); };
@@ -225,6 +234,8 @@ function bloom(kind) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
+  g.userData = { fine: idx.length, plain: more.length, from: 10 };
+  g.setIndex([...idx, ...more]);
   g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
   g.setAttribute('aHead', new THREE.Float32BufferAttribute(head, 1));
   g.setAttribute('aShade', new THREE.Float32BufferAttribute(shade, 1));
