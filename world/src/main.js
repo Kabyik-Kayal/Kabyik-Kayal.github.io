@@ -57,7 +57,7 @@ camera.layers.disable(3);   /* the windows over the words are cut last */
 const add = (obj, layer, order = 0) => { obj.traverse((o) => { o.layers.set(layer); if (o.material) o.material.userData.order = order; }); scene.add(obj); return obj; };
 
 const SHADOW = small ? 2048 : 4096;
-const shadowTarget = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: new THREE.DepthTexture(SHADOW, SHADOW) });
+const shadowTarget = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(SHADOW, SHADOW) });
 const mirrorTarget = new THREE.WebGLRenderTarget(4, 4);
 const sceneTarget = new THREE.WebGLRenderTarget(4, 4, { samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
 const mirrorM = new THREE.Matrix4(), seenM = new THREE.Matrix4(), crop = new THREE.Matrix4();
