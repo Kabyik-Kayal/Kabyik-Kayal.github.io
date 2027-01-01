@@ -17,7 +17,7 @@ import { breeze } from './breeze.js';
 import { solids } from './solids.js';
 import { story } from './story.js';
 import { play } from './play.js';
-import { gouache, openSky } from './gouache.js';
+import { gouache, drifts, shadowReach, openSky } from './gouache.js';
 
 const root = document.documentElement, valley = window.valley;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -84,7 +84,7 @@ const shadeMat = pass(`${DEPTH} uniform vec2 uLens;
   vec3 P(vec2 uv){ float z = Z(uv); return vec3((uv*2.-1.)*uLens*z, -z); }
   void main(){
     float z = Z(vUv);
-    if(z > 70.){ o = vec4(1., z, 0., 1.); return; }
+    if(z > 70.){ o = vec4(1.); return; }
     vec2 e = 2./uRes;
     vec3 p = P(vUv), r = P(vUv+vec2(e.x,0.))-p, l = p-P(vUv-vec2(e.x,0.)), u = P(vUv+vec2(0.,e.y))-p, d = p-P(vUv-vec2(0.,e.y));
     vec3 N = normalize(cross(abs(r.z)<abs(l.z)?r:l, abs(u.z)<abs(d.z)?u:d));
@@ -101,6 +101,7 @@ const shadeMat = pass(`${DEPTH} uniform vec2 uLens;
   }`, { uLens });
 const softMat = pass(`${DEPTH} uniform sampler2D uFrom; uniform vec2 uStep;
   void main(){ float z = Z(vUv), s = 0., w = 0.;
+    if(z > 64.){ o = vec4(1.); return; }   /* too far off for inkMat to use it */
     for(int y=-2;y<=1;y++) for(int x=-2;x<=1;x++){ vec2 q = vUv + (vec2(x,y)+.5)*uStep; float k = exp(-abs(Z(q)-z)/(z*.02+.02)*1.5) + .001; s += textureLod(uFrom,q,0.).r*k; w += k; }
     o = vec4(vec3(s/w),1.); }`, { uFrom: { value: shadeTarget.texture }, uStep: { value: new THREE.Vector2() } });
 const brightMat = pass(`uniform sampler2D uColor; uniform vec2 uStep; in vec2 vUv; out vec4 o;
@@ -119,8 +120,8 @@ const inkMat = pass(`${DEPTH} uniform sampler2D uColor, uShade, uGlow;
     vec2 X = vec2(px.x*s,0.), Y = vec2(0.,px.y*s);
     float z = Z(vUv), zl = Z(vUv-X), zr = Z(vUv+X), zd = Z(vUv-Y), zu = Z(vUv+Y);
     float lap = (abs(1./zl + 1./zr - 2./z) + abs(1./zu + 1./zd - 2./z))*z;
-    float mask = max(c.a, max(max(textureLod(uColor,vUv-X,0.).a, textureLod(uColor,vUv+X,0.).a), max(textureLod(uColor,vUv-Y,0.).a, textureLod(uColor,vUv+Y,0.).a)));
-    float ink = smoothstep(.02,.10,lap) * mask * (1.-smoothstep(9.,30.,z));
+    float ink = smoothstep(.02,.10,lap) * (1.-smoothstep(9.,30.,z));
+    if(ink > 0.) ink *= max(c.a, max(max(textureLod(uColor,vUv-X,0.).a, textureLod(uColor,vUv+X,0.).a), max(textureLod(uColor,vUv-Y,0.).a, textureLod(uColor,vUv+Y,0.).a)));
     float ao = textureLod(uShade, vUv, 0.).r;
     ao = mix(1., ao, (1.-smoothstep(28.,62.,z))*mix(.34,1.,c.a));
     vec3 col = c.rgb * mix(mix(vec3(.22,.20,.27), vec3(.50,.42,.40), c.rgb), vec3(1.), ao);   /* corners sink into a deeper note of their own colour, never grey */
@@ -403,6 +404,7 @@ function castShadows() {
   scene.overrideMaterial = null;
   U.uShadowM.value.copy(HALF).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
   U.uShadow.value = shadowTarget.depthTexture;
+  shadowReach(renderer, shadowTarget.depthTexture, SHADOW);
 }
 
 const rest = async (ms = 40) => { await finished(); await new Promise((r) => setTimeout(r, ms)); };
@@ -431,6 +433,7 @@ async function start() {
   /* the land needs nothing of what is still on its way, so it is laid out meanwhile */
   for (const [mat, to] of [[shadeMat, sceneTarget], [softMat, sceneTarget], [brightMat, sceneTarget], [blurMat, sceneTarget], [inkMat, sceneTarget], [lastMat, null]]) { quad.material = mat; renderer.setRenderTarget(to); renderer.compile(post, postCam); }
   gouache(renderer);
+  drifts(renderer);
   const woods = woodland();
   add(ground(), 2).renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
   add(sky(), 2).renderOrder = 5;

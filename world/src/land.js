@@ -3,12 +3,11 @@ import * as THREE from 'three';
 import { small, material, height, rng, fbm, noise, shore, pathDist, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
 import { forestHeight } from './mountains.js';
 
-/* the shade and worn earth round each built place, written out for the ground's shader */
+/* how far it is to the nearest built place, written out for the ground's shader */
 const places = STATIONS.map((s) => {
   const a = (s.turn * Math.PI) / 180, f = (v) => v.toFixed(3);
   return `{ vec2 q = vW.xz - vec2(${f(s.x)}, ${f(s.z)}); q = vec2(q.x*${f(Math.cos(a))} - q.y*${f(Math.sin(a))}, q.x*${f(Math.sin(a))} + q.y*${f(Math.cos(a))}) - vec2(0.,.1);
-    vec2 e = abs(q) - vec2(${f(s.size[0] / 2)}, ${f(s.size[1] / 2)}); float d = length(max(e,0.)) + min(max(e.x,e.y),0.);
-    shade = max(shade, 1. - smoothstep(-.25,.75,d)); worn = max(worn, 1. - smoothstep(.2,1.3,d + (fbm(vW.xz*1.7)-.5)*1.1)); }`;
+    vec2 e = abs(q) - vec2(${f(s.size[0] / 2)}, ${f(s.size[1] / 2)}); by = min(by, length(max(e,0.)) + min(max(e.x,e.y),0.)); }`;
 }).join('\n');
 
 export function ground() {
@@ -30,10 +29,12 @@ export function ground() {
       float d = shore(vW.xz);
       float far = length(vW - cameraPosition), close = 1.-smoothstep(6.,20.,far);
       vec3 col = meadow(vW.xz) * .86;
-      float soil = 1. - smoothstep(.5,.95, pathDist(vW.xz) + (fbm(vW.xz*1.3)-.5)*.6);
+      /* each ragged edge is worked out only where it can run */
+      float walk = pathDist(vW.xz), soil = walk < 1.25 ? 1. - smoothstep(.5,.95, walk + (fbm(vW.xz*1.3)-.5)*.6) : 0.;
       soil *= max(smoothstep(5.6,6.2,abs(vW.x)), step(vW.z, -2.));
-      float shade = 0., worn = 0.;
+      float by = 99.;
       ${places}
+      float shade = 1. - smoothstep(-.25,.75,by), worn = by < 1.85 ? 1. - smoothstep(.2,1.3,by + (fbm(vW.xz*1.7)-.5)*1.1) : 0.;
       soil = max(soil, worn);
       /* trodden earth, with small stones pressed into it */
       vec3 earth = col; float h = 0.;
@@ -47,8 +48,7 @@ export function ground() {
       }
       h *= soil*(1.-smoothstep(7.,18.,far)); }
       col = mix(col, earth, soil);
-      float sand = 1. - smoothstep(.55,1.05, d + (fbm(vW.xz*2.2)-.5)*.7);
-      col = mix(col, vec3(.62,.54,.38)*(.82+.36*vn(vW.xz*7.)), sand);
+      if(d < 1.4) col = mix(col, vec3(.62,.54,.38)*(.82+.36*vn(vW.xz*7.)), 1. - smoothstep(.55,1.05, d + (fbm(vW.xz*2.2)-.5)*.7));
       col = mix(col, vec3(.33,.31,.24), 1. - smoothstep(.0,.14, vW.y));  /* wet line */
       vec3 N = bump(normalize(vN), vW, h);
       col = paint(col, N, vW, shadowAt(vW));
@@ -72,8 +72,8 @@ export function sky() {
       float az = atan(d.x, -d.z);
       /* high drifting cloud */
       vec2 s = d.xz/(e+.16);
-      float w = cloudAt(s*.9 + vec2(uTime*.006,0.));
-      col = mix(col, vec3(.97,.98,1.), smoothstep(.56,.80,w + (vn(s*vec2(9.,3.))-.5)*.10)*smoothstep(.20,.42,e)*.42);
+      if(e > .20){ float w = cloudAt(s*.9 + vec2(uTime*.006,0.));
+      col = mix(col, vec3(.97,.98,1.), smoothstep(.56,.80,w + (vn(s*vec2(9.,3.))-.5)*.10)*smoothstep(.20,.42,e)*.42); }
       col += vec3(.14,.09,.02)*pow(max(dot(d, normalize(vec3(uSun.x,.28,-.75))),0.), 12.);
             o = vec4(col, 0.);
     }`, {}, { side: THREE.BackSide, depthWrite: false }));

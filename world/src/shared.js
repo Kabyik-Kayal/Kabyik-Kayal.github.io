@@ -9,8 +9,8 @@ export const SUN = new THREE.Vector3(-0.58, 0.60, 0.46).normalize();
 export const U = {
   uTime: { value: 0 },
   uSun: { value: SUN },
-  uShadow: { value: null },
-  uGouache: { value: null }, uSky: { value: null }, uGround: { value: null }, uSkyOn: { value: 0 },   /* see gouache.js */
+  uShadow: { value: null }, uShadowR: { value: null },   /* the second: how near and how far the shadow picture reaches round each spot (main.js) */
+  uGouache: { value: null }, uSky: { value: null }, uGround: { value: null }, uLand: { value: null }, uSkyOn: { value: 0 },   /* see gouache.js */
   uShadowM: { value: new THREE.Matrix4() },
   uBlow: { value: new THREE.Vector3(1, 0.45, 0) },   /* the wind of walking: which way it goes (x, z) and how hard (breeze.js) */
   uTouch: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] },   /* x, z, strength, reach: the pointer, the fox */
@@ -125,12 +125,14 @@ float vn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f*f*(3.-2.*f);
   return mix(mix(h12(i), h12(i+vec2(1,0)), u.x), mix(h12(i+vec2(0,1)), h12(i+vec2(1,1)), u.x), u.y); }
 float fbm(vec2 p){ float a = .5, s = 0.; for(int k=0;k<4;k++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 3.1; a *= .5; } return s/.9375; }
 uniform sampler2D uGouache;
-/* brushwork lying on a surface: x how light the stroke is, y how warm, z its bristle ridges; all around zero */
-vec3 strokes(vec3 w, vec3 N, float size){
-  vec3 k = pow(abs(N), vec3(6.)); k /= k.x+k.y+k.z; vec3 s = vec3(0.);
-  if(k.x > .02) s += texture(uGouache, w.zy/size + .31).rgb*k.x;
-  if(k.y > .02) s += texture(uGouache, w.xz/size).rgb*k.y;
-  if(k.z > .02) s += texture(uGouache, w.xy/size + .67).rgb*k.z;
+/* brushwork lying on a surface: x how light the stroke is, y how warm, z its bristle ridges; all around zero.
+   k: how much the surface faces each way; X, Y: how w changes from dot to dot. They are told, not found out here: only then
+   can the card really leave out the looks that are not needed (it must take every plain texture() in a branch) */
+vec3 strokes(vec3 w, vec3 k, float size, vec3 X, vec3 Y){
+  vec3 s = vec3(0.); w /= size; X /= size; Y /= size;
+  if(k.x > .02) s += textureGrad(uGouache, w.zy + .31, X.zy, Y.zy).rgb*k.x;
+  if(k.y > .02) s += textureGrad(uGouache, w.xz, X.xz, Y.xz).rgb*k.y;
+  if(k.z > .02) s += textureGrad(uGouache, w.xy + .67, X.xy, Y.xy).rgb*k.z;
   return s - .5;
 }
 vec3 dabs(vec2 p, float lod){ return textureLod(uGouache, p, lod).rgb - .5; }
@@ -146,41 +148,53 @@ float pathDist(vec2 p){ float a = abs(p.y - sin(p.x*.22)*1.6*smoothstep(7.,14.,a
   return min(a, p.y < 3. && p.y > -58. ? n : 99.); }
 `;
 
+/* the slow drifts of colour over the land, worked out once into a picture (gouache.js): x, z of its middle and half its size */
+export const LAND = { x: 0, z: -55, w: 112, h: 97 };
 export const GROUND_GLSL = /* glsl */ `
+uniform sampler2D uLand;
 vec3 meadow(vec2 p){
   /* deep summer green, sunnier on the swells, with dry and cool drifts laid in by a broad brush */
   vec3 b = dabs(p/11., 2.), s = dabs(p/3.7+.4, 2.);
-  vec3 g = mix(vec3(.205,.395,.165), vec3(.47,.62,.20), smoothstep(.34,.64,fbm(p*.11) + b.x*.46 + s.x*.24));
-  g = mix(g, vec3(.60,.625,.25), smoothstep(.56,.80,fbm(p*.21+7.) + b.y*.34)*.62);
-  return mix(g, vec3(.135,.335,.225), smoothstep(.52,.78,fbm(p*.17+20.) - b.x*.25)*.62) * (1. + b.x*.42 + s.x*.20);
+  vec3 f = textureLod(uLand, (p - vec2(${LAND.x}., ${LAND.z}.))/vec2(${2 * LAND.w}., ${2 * LAND.h}.) + .5, 0.).rgb;
+  vec3 g = mix(vec3(.205,.395,.165), vec3(.47,.62,.20), smoothstep(.34,.64,f.x + b.x*.46 + s.x*.24));
+  g = mix(g, vec3(.60,.625,.25), smoothstep(.56,.80,f.y + b.y*.34)*.62);
+  return mix(g, vec3(.135,.335,.225), smoothstep(.52,.78,f.z - b.x*.25)*.62) * (1. + b.x*.42 + s.x*.20);
 }`;
 
 export const LIGHT_GLSL = /* glsl */ `
 uniform vec3 uSun;
 uniform vec3 uLamps[10];
-uniform sampler2D uShadow;
+uniform sampler2D uShadow, uShadowR;
 uniform mat4 uShadowM;
 uniform sampler2D uSky, uGround;
 uniform float uSkyOn;
 float streamX_(float z){ return 2.6*sin(z*.085)*smoothstep(3.,16.,abs(z)) + 1.2*sin(z*.031+1.)*smoothstep(10.,40.,abs(z)); }
 /* how much open sky a spot sees, from 0 to 1 (gouache.js) */
+float lampsBy = 1.;   /* and whether any lamp stands near enough to light it */
 float skyAt(vec3 w){
   vec2 q = (w.xz - vec2(3.,-22.))/94. + .5; vec2 e = abs(q-.5);
-  float edge = max(e.x,e.y); if(uSkyOn < .5 || edge > .498) return 1.;
-  float up = w.y - textureLod(uGround, q, 0.).r; vec3 s = textureLod(uSky, q, 0.).rgb;
+  float edge = max(e.x,e.y); if(uSkyOn < .5) return 1.;
+  if(edge > .498){ lampsBy = 0.; return 1.; }
+  vec2 land = textureLod(uGround, q, 0.).rg; lampsBy = land.g;
+  float up = w.y - land.r; vec3 s = textureLod(uSky, q, 0.).rgb;
   float v = up < 1.1 ? mix(s.x, s.y, clamp((up-.12)/.98,0.,1.)) : mix(s.y, s.z, clamp((up-1.1)/1.5,0.,1.));
   return mix(v, 1., max(smoothstep(.44,.498,edge), smoothstep(2.8,7.,up)));
 }
 /* still cloud shadows lying on the slopes, clear of the walk */
 float cloudShade(vec2 p){
   float keep = smoothstep(18.,27., abs(p.x - streamX_(p.y) - 3.)) * smoothstep(7.,14., length(p - vec2(24.,-12.)));
+  if(keep <= 0.) return 1.;
   float n = vn(p*.043+2.7)*.72 + vn(p*.11+9.)*.28 + dabs(p/23., 2.).x*.10;
   return 1. - smoothstep(.52,.62,n)*keep*.72;
 }
 float shadowAt(vec3 w){
-  float cloud = w.y > 14. ? 1. : cloudShade(w.xz);
   vec4 p = uShadowM*vec4(w,1.); vec3 c = p.xyz/p.w;
-  if(c.x<0.||c.x>1.||c.y<0.||c.y>1.||c.z>1.) return cloud;
+  bool off = c.x<0.||c.x>1.||c.y<0.||c.y>1.||c.z>1.;
+  /* well in front of, or behind, all that lies round it: every look below would say the same */
+  vec2 near = off ? vec2(2.) : textureLod(uShadowR, c.xy, 0.).rg;
+  if(near.y - c.z < -.0020) return 0.;
+  float cloud = w.y > 14. ? 1. : cloudShade(w.xz);
+  if(near.x - c.z > -.0008) return cloud;
   float a = .6, s = 0.;   /* the same pattern every frame, so shade never crawls */
   mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
   for(int i=0;i<10;i++){
@@ -201,8 +215,11 @@ vec3 bump(vec3 N, vec3 w, float h){
    thing to thing looks like a dirty film over the whole picture */
 vec3 brushAt = vec3(0.); float brush = 1.;
 vec3 paint(vec3 alb, vec3 N, vec3 w, float sh){
-  vec3 b = strokes(w + brushAt, N, 2.3)*brush, f = strokes(w*1.13 + 4. + brushAt, N, .62)*brush;
+  vec3 k = pow(abs(N), vec3(6.)); k /= k.x+k.y+k.z;
+  vec3 X = dFdx(w), Y = dFdy(w), Xb = dFdx(brushAt), Yb = dFdy(brushAt);
   float near = 1.-smoothstep(4.,22.,length(w-cameraPosition));
+  vec3 b = strokes(w + brushAt, k, 2.3, X + Xb, Y + Yb)*brush, f = vec3(0.);
+  if(near > 0.) f = strokes(w*1.13 + 4. + brushAt, k, .62, X*1.13 + Xb, Y*1.13 + Yb)*brush;
   /* poster colour: every stroke a touch lighter or darker, warmer or cooler than the last */
   alb *= 1. + b.x*.40 + (f.x*.24 + f.z*.10)*near;
   alb *= mix(vec3(.93,1.,1.08), vec3(1.08,1.,.91), clamp(.5 + b.y*.9 + f.y*.4*near, 0., 1.));
@@ -217,7 +234,7 @@ vec3 paint(vec3 alb, vec3 N, vec3 w, float sh){
   vec3 c = mix(shade, sun, lit);
   c += alb*alb*vec3(.42,.13,.02)*4.*lit*(1.-lit)*.60;   /* colour warms where light turns to shade */
   float warm = 0.;
-  for(int i=0;i<10;i++){ vec3 L = uLamps[i] - w; float d2 = dot(L,L); if(d2 < 16.) warm += exp(-d2*.34) * clamp(dot(N, L*inversesqrt(d2+.01))*.6+.55, 0., 1.); }
+  if(lampsBy > .01) for(int i=0;i<10;i++){ vec3 L = uLamps[i] - w; float d2 = dot(L,L); if(d2 < 16.) warm += exp(-d2*.34) * clamp(dot(N, L*inversesqrt(d2+.01))*.6+.55, 0., 1.); }
   c += (alb*vec3(1.25,.70,.27) + vec3(.05,.028,.006)) * warm * mix(.40, .20, lit);
   return c;
 }

@@ -24,7 +24,7 @@ void main(){
    piece. Returns the colour; h is how far the surface stands up there, in metres; gloss how much it shines. */
 const KINDS = `
 float thin = 1.;   /* lines finer than a dot of the screen break up into specks, so they are gone before that */
-vec3 made(int kind, vec2 p, float each, vec3 alb, vec3 w, float near, inout float h, inout float gloss){
+vec3 made(int kind, vec2 p, float each, vec3 alb, vec3 w, float crackle, float soft, float near, inout float h, inout float gloss){
   vec2 q = p + vec2(each*17.3, each*31.7);
   if(kind == 1 || kind == 8){
     if(kind == 8){
@@ -44,7 +44,7 @@ vec3 made(int kind, vec2 p, float each, vec3 alb, vec3 w, float near, inout floa
     h -= dark*.0022 - fine*.0005*near;
   } else if(kind == 2){
     vec2 a = vec2(w.x+w.y*.63, w.z-w.y*.71);
-    float blot = fbm(a*3.1 + each*9.), grit = vn(a*41.), crackle = vn(a*3.7+each*20.), seam = abs(crackle-.5), soft = fwidth(crackle)*1.5;
+    float blot = fbm(a*3.1 + each*9.), grit = vn(a*41.), seam = abs(crackle-.5);
     alb *= .90 + .20*smoothstep(.40,.56,blot);
     alb = mix(alb, alb*vec3(.88,.86,.90), smoothstep(.46,.66,fbm(a*6.3+11.))*.8);
     alb *= 1. + (grit-.5)*.24*near;
@@ -106,7 +106,8 @@ export const solid = (tint = [1, 1, 1], defines = {}, uniforms = {}) => material
     float h = 0., far = length(cameraPosition - vW), dot_ = far*.0008/max(.25, abs(dot(S,V))), near = 1.-smoothstep(.0035,.010,dot_);
     vec3 alb = vC*uTint;
     thin = 1.-smoothstep(.0016,.0045,dot_); brushAt = vKind.y*vec3(13.1,7.7,29.3) + vKind.x*3.7; brush = .55;
-    if(uClipY < -1. && far < 55.) alb = made(int(vKind.x), vL, vKind.y, alb, vW, near, h, gloss);   /* the water's reflection needs no grain */
+    float crackle = vn(vec2(vW.x+vW.y*.63, vW.z-vW.y*.71)*3.7+vKind.y*20.), soft = fwidth(crackle)*1.5;   /* asked out here: an fwidth in a branch makes the card work out every branch */
+    if(uClipY < -1. && far < 55.) alb = made(int(vKind.x), vL, vKind.y, alb, vW, crackle, soft, near, h, gloss);   /* the water's reflection needs no grain */
     if(far < 26.) N = bump(N, vW, h*(vKind.x == 5. ? 1.-smoothstep(.005,.016,dot_) : thin));
     float damp = vKind.x == 2. || vKind.x == 5. ? 1. : vKind.x == 1. || vKind.x == 8. ? .28 : 0.;
     if(damp > 0. && vW.y < .9 && uClipY < -1.) alb = mix(alb, vec3(.36,.49,.20)*(.85+.3*vn(vW.xz*23.)), damp*smoothstep(.55,.68,fbm(vW.xz*1.4+vW.y))*smoothstep(.35,.9,S.y)*(1.-smoothstep(.3,.9,vW.y)));  /* moss near water */

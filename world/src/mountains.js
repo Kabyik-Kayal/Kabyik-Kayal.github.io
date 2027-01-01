@@ -143,10 +143,12 @@ export async function massif() {
       /* high pasture, then fir woods on the lower slopes */
       float turf = (1. - smoothstep(34.,54., h + (brush-.5)*30.)) * (1. - smoothstep(.34,.52, steep));
       col = mix(col, mix(vec3(.19,.37,.41), vec3(.50,.62,.34), lit)*(1. + b.x*.3), turf*(1.-snow));
-      float line = h + (fbm(vW.xz*.05)-.5)*26. + (vn(vW.xz*.38)-.5)*8. - flow*9.;
-      float wood = (1. - smoothstep(25.,29., line)) * (1. - smoothstep(.46,.62, steep));
-      vec3 firs = mix(vec3(.11,.27,.34), vec3(.27,.46,.32), lit)*(1. + b2.x*.35) * (.90 + .20*step(.52, vn(vec2(vW.x*.62, h*.9 + vW.z*.3))));
-      col = mix(col, firs, wood);
+      if(h < 56.){   /* higher up none can stand */
+        float line = h + (fbm(vW.xz*.05)-.5)*26. + (vn(vW.xz*.38)-.5)*8. - flow*9.;
+        float wood = (1. - smoothstep(25.,29., line)) * (1. - smoothstep(.46,.62, steep));
+        vec3 firs = mix(vec3(.11,.27,.34), vec3(.27,.46,.32), lit)*(1. + b2.x*.35) * (.90 + .20*step(.52, vn(vec2(vW.x*.62, h*.9 + vW.z*.3))));
+        col = mix(col, firs, wood);
+      }
       col *= 1. - smoothstep(.55,.95, flow) * .12;
 
       /* air: bluer and paler with distance, a pale bank of haze in the valley bottoms */

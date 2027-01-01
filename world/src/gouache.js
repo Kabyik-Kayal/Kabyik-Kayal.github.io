@@ -1,7 +1,7 @@
 /* Two things worked out once, as the valley loads: the brushwork every surface is painted with, and how much open sky
    each spot of ground sees. Both are plain pictures afterwards, so they cost next to nothing to look at. */
 import * as THREE from 'three';
-import { U, material, rng, height, SKY_BOX, NOISE_GLSL } from './shared.js';
+import { U, material, rng, height, SKY_BOX, LAND, NOISE_GLSL } from './shared.js';
 
 /* a square of poster colour that repeats without a seam: thousands of bristled strokes, broad ones under fine ones.
    red: how light each stroke is; green: how warm; blue: the ridges the bristles left; alpha: fine dry-brush grain */
@@ -53,6 +53,41 @@ export function gouache(renderer, size = 1024) {
   U.uGouache.value = target.texture;
 }
 
+/* one picture painted over its whole face by a shader */
+function once(renderer, target, fragment, uniforms = {}) {
+  const mat = material(`out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }`, fragment, uniforms, { depthTest: false, depthWrite: false });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), scene = new THREE.Scene(), old = renderer.getRenderTarget();
+  quad.frustumCulled = false;
+  scene.add(quad);
+  renderer.setRenderTarget(target);
+  renderer.render(scene, new THREE.Camera());
+  renderer.setRenderTarget(old);
+  mat.dispose();
+  quad.geometry.dispose();
+}
+
+/* the drifts of colour in the meadow (meadow() in shared.js): three clouds of noise, which every blade of grass would else work out anew */
+export function drifts(renderer) {
+  const target = new THREE.WebGLRenderTarget(2048, 1792, { depthBuffer: false, type: THREE.UnsignedInt2101010RevType });
+  once(renderer, target, `in vec2 vUv; out vec4 o; ${NOISE_GLSL}
+    void main(){ vec2 p = vec2(${LAND.x}., ${LAND.z}.) + (vUv-.5)*vec2(${2 * LAND.w}., ${2 * LAND.h}.); o = vec4(fbm(p*.11), fbm(p*.21+7.), fbm(p*.17+20.), 1.); }`);
+  U.uLand.value = target.texture;
+}
+
+/* The nearest and the furthest thing in the shadow picture round each spot, a little wider than shadowAt (shared.js) looks:
+   where a spot lies clear of both, one look here stands for ten there. size: of the shadow picture */
+const REACH = 1024, between = {};
+export function shadowReach(renderer, depth, size) {
+  const half = () => new THREE.WebGLRenderTarget(REACH, REACH, { depthBuffer: false, format: THREE.RGFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  between.a ||= half(); between.b ||= half();
+  const n = size / REACH;
+  once(renderer, between.a, `uniform sampler2D uFrom; out vec4 o; void main(){ ivec2 p = ivec2(gl_FragCoord.xy)*${n}; vec2 r = vec2(2.,-1.);
+    for(int y=0;y<${n};y++) for(int x=0;x<${n};x++){ float d = texelFetch(uFrom, p+ivec2(x,y), 0).r; r = vec2(min(r.x,d), max(r.y,d)); } o = vec4(r + vec2(-.0003,.0003), 0., 1.); }`, { uFrom: { value: depth } });
+  once(renderer, between.b, `uniform sampler2D uFrom; out vec4 o; void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec2 r = vec2(2.,-1.);
+    for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ vec2 d = texelFetch(uFrom, clamp(p+ivec2(x,y), ivec2(0), ivec2(${REACH - 1})), 0).rg; r = vec2(min(r.x,d.x), max(r.y,d.y)); } o = vec4(r, 0., 1.); }`, { uFrom: { value: between.a.texture } });
+  U.uShadowR.value = between.b.texture;
+}
+
 /* How much sky is open above each spot, near the ground, at waist height and above head height. The valley is looked at
    from all over the sky; wherever something stands between, the spot is a little dimmer. This is what makes the soft
    dark under trees, eaves and the bridge that a single sun cannot. */
@@ -60,12 +95,14 @@ const LEVELS = [0.12, 1.1, 2.6];
 let table = null, turn = 0;
 function groundTable() {
   if (table) return table;
-  const N = 256, a = new Uint16Array(N * N);
+  const N = 256, a = new Uint16Array(N * N * 2), ONE = THREE.DataUtils.toHalfFloat(1);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = SKY_BOX.x + ((i + 0.5) / N - 0.5) * 2 * SKY_BOX.half, z = SKY_BOX.z + ((j + 0.5) / N - 0.5) * 2 * SKY_BOX.half;
-    a[j * N + i] = THREE.DataUtils.toHalfFloat(Math.max(-0.05, height(x, z)));
+    a[(j * N + i) * 2] = THREE.DataUtils.toHalfFloat(Math.max(-0.05, height(x, z)));
+    /* lamps light four metres round them; a little more, for what lies between two dots of this picture */
+    if (U.uLamps.value.some((l) => Math.hypot(l.x - x, l.z - z) < 5)) a[(j * N + i) * 2 + 1] = ONE;
   }
-  table = new THREE.DataTexture(a, N, N, THREE.RedFormat, THREE.HalfFloatType);
+  table = new THREE.DataTexture(a, N, N, THREE.RGFormat, THREE.HalfFloatType);
   table.minFilter = table.magFilter = THREE.LinearFilter;
   table.needsUpdate = true;
   return (U.uGround.value = table);
