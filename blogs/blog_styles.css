@@ -1,268 +1,73 @@
-/* Blog Grid Layout */
-.blogs-container {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 2rem;
-    padding: 1rem;
-    max-width: 1200px;
-    margin: 0 auto;
+/* All the posts, adrift on the valley's stream seen from above. Colours, lettering, paper and wood are the valley's own
+   (../world/world.css). --m is one metre of the picture in pixels; stream.js sets it, and how far each thing lies to the
+   side so that it follows the bends. Without the script the pages simply lie in the middle of the water. */
+html { scroll-behavior: auto; background: #27758f; }
+body { overflow-x: hidden; }
+
+.stream { --m: max(6.25vw, 46px); --cam: 1.4; position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; overflow: clip; }
+/* the picture: 16 by 38.5 metres, its left edge 6.6 metres left of the valley's middle; it is hung from its foot, where the jetty is */
+.bed img, .flow { position: absolute; bottom: 0; left: calc(50% - (var(--cam) + 6.6) * var(--m)); display: block; width: calc(16 * var(--m)); height: calc(38.5 * var(--m)); }
+.flow { left: 0; width: 100%; height: 100%; pointer-events: none; }
+
+main { position: relative; display: flex; flex-direction: column; align-items: center; padding: 34px 12px calc(5.4 * var(--m)); }
+
+/* a plank on the water with the name cut into it */
+h1 { display: grid; place-items: center; width: clamp(230px, calc(3.4 * var(--m)), 400px); aspect-ratio: 420 / 150; margin: 0 0 clamp(20px, calc(.4 * var(--m)), 50px); transform: translateX(var(--aside, 0)); background: url(../world/img/ui/sign-wood.webp) center / 100% 100%; font-size: clamp(40px, calc(.62 * var(--m)), 70px); line-height: 1; letter-spacing: .05em; color: #57301f; text-shadow: 0 -1px 1px #2f1510, 0 2px 1px rgba(255, 226, 172, .75); filter: drop-shadow(5px -3px 5px rgba(8, 42, 62, .5)); }
+h1 span { padding-bottom: .12em; }
+
+.adrift { display: grid; grid-template-columns: repeat(2, clamp(285px, calc(3.55 * var(--m)), 430px)); column-gap: clamp(26px, calc(.55 * var(--m)), 80px); row-gap: clamp(34px, calc(.5 * var(--m)), 64px); margin: 0; padding: 0; list-style: none; }
+.adrift li { transform: translateX(var(--aside, 0)) rotate(var(--lie)); }
+.adrift li:nth-child(even) { margin-top: 84px; margin-bottom: -84px; }
+.adrift li:nth-child(6n+1) { --lie: -2.2deg; --pace: 7.3s; }
+.adrift li:nth-child(6n+2) { --lie: 1.7deg; --pace: 8.9s; }
+.adrift li:nth-child(6n+3) { --lie: 1.3deg; --pace: 8.1s; }
+.adrift li:nth-child(6n+4) { --lie: -1.5deg; --pace: 7.7s; }
+.adrift li:nth-child(6n+5) { --lie: -1.1deg; --pace: 9.4s; }
+.adrift li:nth-child(6n) { --lie: 2.1deg; --pace: 8.5s; }
+
+/* one page: wet paper, lying flat on the water, so its shadow is close under it */
+.adrift a { display: flow-root; padding: 27px 31px 30px; position: relative; isolation: isolate; color: var(--text); text-decoration: none; animation: afloat var(--pace) ease-in-out infinite alternate; transition: scale .35s, rotate .35s; }
+.adrift a::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url(../world/img/ui/paper.webp) center / 100% 100%; filter: drop-shadow(5px -3px 4px rgba(8, 42, 62, .5)); transition: filter .35s; }
+.adrift a:hover, .adrift a:focus-visible { scale: 1.035; rotate: calc(var(--lie) * -1); }
+.adrift a:hover::before, .adrift a:focus-visible::before { filter: drop-shadow(14px -8px 9px rgba(8, 42, 62, .42)); }
+.adrift img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top center; margin-bottom: 12px; border: 6px solid #fffdf6; outline: 1.5px solid var(--ink); }
+.adrift h2 { font-size: clamp(20px, calc(.2 * var(--m)), 24px); line-height: 1.22; color: var(--ink); text-wrap: balance; }
+.adrift a:hover h2 { color: var(--red); }
+.adrift small { display: block; margin: 5px 0 6px; font-size: 14px; font-weight: 700; color: var(--soft); }
+.adrift p { margin: 0; font-size: 15.5px; line-height: 1.5; text-wrap: pretty; }
+@keyframes afloat {
+  from { transform: translate(-3px, -5px) rotate(-.7deg); }
+  to { transform: translate(4px, 6px) rotate(.8deg); }
 }
 
-/* Desktop specific fixes */
-@media (min-width: 769px) {
-    .blogs-container {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 2rem;
-    }
-    
-    .blog-image-container {
-        height: 200px;
-    }
+/* petals carried down by the current */
+.fallen { position: absolute; inset: 0; pointer-events: none; }
+.fallen i { position: absolute; left: 0; top: 0; width: 13px; height: 10px; border-radius: 80% 10% 80% 30%; background: linear-gradient(120deg, #fbd3dc, #ee9db2); box-shadow: 2px -1px 2px rgba(8, 42, 62, .35); will-change: transform; }
+
+/* the way back: the jetty itself */
+.jetty { position: absolute; left: calc(50% + (3.1 - var(--cam)) * var(--m)); bottom: calc(1.4 * var(--m)); width: calc(3.2 * var(--m)); height: calc(2.9 * var(--m)); border-radius: 30%; }
+
+/* the trail as it is in the valley: dots, named when you reach for them */
+.trail { width: min(300px, 70%); bottom: 10px; text-shadow: none; }
+.links::before { border-color: rgba(255, 246, 224, .65); }
+.links a { position: relative; height: 24px; }
+.trail { filter: drop-shadow(0 0 2px rgba(40, 20, 30, .75)); }
+.links a::before { width: 12px; height: 12px; border-color: #fff6e0; background: rgba(74, 46, 60, .55); }
+.links a span { position: absolute; bottom: 30px; opacity: 0; font: 700 15px var(--title); color: #fff6e0; text-shadow: 0 1px 3px rgba(40, 20, 30, .95), 0 0 6px rgba(40, 20, 30, .7); transition: opacity .2s; pointer-events: none; }
+.links a:hover span, .links a:focus-visible span { opacity: 1; }
+
+@media (max-width: 899px) {
+  .stream { --cam: .7; --m: max(46px, 9.1vw); }
+  .bed img { height: calc(55 * var(--m)); }
+  main { padding-top: 22px; }
+  h1 { margin-bottom: 18px; }
+  .adrift { grid-template-columns: min(clamp(310px, 46vw, 400px), 86vw); row-gap: 20px; }
+  .adrift li:nth-child(even) { margin: 0; }
+  .adrift a { padding: 22px 24px 24px; }
+  .adrift img { aspect-ratio: 2.1; margin-bottom: 9px; }
+  .adrift p { font-size: 15px; line-height: 1.45; }
 }
-
-/* Blog Card Styles */
-.blog-content {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    width: 100%;
-    margin: 0 auto;
-    background: rgba(17, 34, 64, 0.8);
-    border: 1px solid rgba(100, 255, 218, 0.1);
-    border-radius: 16px;
-    transition: all 0.3s ease;
-    overflow: hidden;
-    text-decoration: none;
-    color: inherit;
-    cursor: pointer;
+@media (prefers-reduced-motion: reduce) {
+  .adrift a, .adrift a::before { animation: none; transition: none; }
 }
-
-.blog-content:hover {
-    transform: translateY(-5px);
-    border-color: #64ffda;
-    box-shadow: 0 8px 30px rgba(100, 255, 218, 0.1);
-}
-
-/* Blog Image Styles */
-.blog-image-container {
-    width: 100%;
-    height: 200px;
-    overflow: hidden;
-    flex-shrink: 0;
-}
-
-.blog-image {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-    transition: transform 0.3s ease;
-    display: block;
-}
-
-.blog-content:hover .blog-image {
-    transform: scale(1.05);
-}
-
-/* Blog Content Styles */
-.blog-text {
-    padding: 1.5rem;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-}
-
-/* Prevent content from squishing */
-.blog-text > * {
-    flex-shrink: 0;
-}
-
-.blog-text h3 {
-    font-size: 1.2rem;
-    margin-bottom: 0.8rem;
-    color: #64ffda;
-    line-height: 1.4;
-}
-
-.blog-text p {
-    font-size: 0.9rem;
-    margin-bottom: 1rem;
-    color: #8892b0;
-    display: -webkit-box;
-    line-clamp: 3;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    line-height: 1.6;
-}
-
-/* Blog Meta Information */
-.blog-meta {
-    font-size: 0.8rem;
-    color: #64ffda;
-    margin-bottom: 0.8rem;
-    display: flex;
-    gap: 1rem;
-}
-
-.blog-meta span {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-}
-
-/* Blog Tags */
-.blog-tags {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin-bottom: 1rem;
-}
-
-.tech-tag {
-    padding: 0.3rem 0.8rem;
-    background: rgba(100, 255, 218, 0.1);
-    border-radius: 15px;
-    font-size: 0.8rem;
-    color: #64ffda;
-    transition: all 0.3s ease;
-}
-
-/* Blog Navigation */
-.blog-navigation {
-    display: flex;
-    justify-content: space-between;
-    width: 100%;
-    max-width: 1200px;
-    margin: 2rem auto;
-    padding: 0 1rem;
-}
-
-.blog-nav-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 1rem 2rem;
-    background: #FDFBF7;
-    border: 2px solid #000;
-    border-radius: 0;
-    color: #000;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    will-change: transform, box-shadow;
-    box-shadow: 4px 4px 0px #000;
-    font-weight: 700;
-    font-family: 'Courier New', Courier, monospace;
-    text-transform: uppercase;
-    text-decoration: none !important;
-}
-
-.blog-nav-btn:hover {
-    background: #000;
-    color: #FDFBF7;
-    border-color: #FDFBF7;
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px #000;
-    text-decoration: none !important;
-}
-
-.blog-nav-btn:hover i {
-    color: #FDFBF7 !important;
-}
-
-.blog-nav-btn i {
-    font-size: 0.9rem;
-    transition: color 0.2s ease;
-}
-
-/* Responsive Styles */
-@media (max-width: 768px) {
-    .blogs-container {
-        grid-template-columns: 1fr;
-        gap: 1.5rem;
-    }
-    
-    .blog-content {
-        max-width: 100%;
-    }
-    
-    .blog-text {
-        padding: 1.2rem;
-    }
-}
-
-@media (max-width: 480px) {
-    .blogs-container {
-        grid-template-columns: 1fr;
-        padding: 1rem;
-        gap: 1.5rem;
-        margin: 0 auto;
-        width: calc(100% - 2rem);
-    }
-    
-    .blog-content {
-        max-width: 100%;
-        height: auto;
-        min-height: 420px;
-        margin: 0;
-    }
-    
-    .blog-image-container {
-        height: 180px;
-    }
-    
-    .blog-text {
-        padding: 0.8rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0; /* Reset gap for mobile */
-        justify-content: flex-start;
-    }
-    
-    .blog-text h3 {
-        font-size: 1.5rem;
-        margin-bottom: 0.5rem;
-    }
-    
-    .blog-text p {
-        font-size: 1.05rem;
-        line-clamp: 2;
-        -webkit-line-clamp: 2;
-        margin-bottom: 0.75rem;
-    }
-    
-    .blog-meta {
-        font-size: 0.95rem;
-        margin-bottom: 0.3rem;
-    }
-    
-    .tech-tag {
-        padding: 0.2rem 0.6rem;
-        font-size: 0.95rem;
-    }
-    
-    .blog-tags {
-        margin-bottom: 0.5rem;
-    }
-    
-    section#blogs {
-        padding-top: 80px;
-    }
-    
-    .card-section h2 {
-        font-size: 2rem;
-        margin-bottom: 1.5rem;
-    }
-
-    .blog-navigation {
-        padding: 0 0.5rem;
-        margin: 1.5rem auto;
-    }
-
-    .blog-nav-btn {
-        padding: 0.5rem 1rem;
-        font-size: 0.85rem;
-    }
-}
-
-/* Add smooth top margin for header compensation */
-/* Header offset handled globally in base/responsive CSS */
+@media print { .bed, .flow, .fallen, .trail, .jetty { display: none; } .adrift a { animation: none; } }
