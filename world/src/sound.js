@@ -1,6 +1,7 @@
 /* The valley's sounds: recordings of water, wings and birds, and bells, wind and paper made on the spot; silent when the sound switch is off or before the first click. */
 let audio = null, touched = false, out = null, noise = null;
-addEventListener('pointerdown', () => { touched = true; if (!audio) setTimeout(context); }, { capture: true });
+/* a finger may start sound only as it lifts, a mouse as it presses: both are tried */
+for (const name of ['pointerdown', 'pointerup']) addEventListener(name, () => { touched = true; if (!audio) setTimeout(context); else if (audio.state === 'suspended') context(); }, { capture: true });
 addEventListener('keydown', () => (touched = true), { capture: true });
 const any = (a, b) => a + Math.random() * (b - a);
 

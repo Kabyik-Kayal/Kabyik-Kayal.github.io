@@ -235,13 +235,14 @@
     valley.sound = () => on;
     const showMusic = () => music.setAttribute('aria-pressed', String(on && !audio.paused));
     const play = () => audio.play().then(showMusic, () => {});
+    /* a finger may start music only as it lifts, a mouse or key as it presses: tried until the browser allows it */
+    const STARTS = ['pointerdown', 'pointerup', 'keydown'];
+    const settled = () => STARTS.forEach((type) => removeEventListener(type, first));
     const first = (e) => {
-      removeEventListener('pointerdown', first);
-      removeEventListener('keydown', first);
-      if (on && !music.contains(e.target)) play();
+      if (!on || music.contains(e.target)) return settled();
+      audio.play().then(() => { settled(); showMusic(); }, (why) => why.name !== 'NotAllowedError' && settled());
     };
-    addEventListener('pointerdown', first);
-    addEventListener('keydown', first);
+    STARTS.forEach((type) => addEventListener(type, first));
     music.addEventListener('click', () => {
       if (audio.paused) { on = true; play(); } else { on = false; audio.pause(); }
       store.set('bgm-muted', String(!on));
