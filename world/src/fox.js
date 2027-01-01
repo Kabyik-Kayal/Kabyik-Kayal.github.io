@@ -186,7 +186,13 @@ function locks(pos, idx, normal, n) {
     const s = i % 2 ? 1 : -1, k = (i >> 1) % 4, hind = i >= 8, tx = [-0.036, -0.013, 0.013, 0.036][k] * (hind ? 0.94 : 1);
     set(n + WHISK + i, v.set(s * (hind ? 0.135 : 0.113) + tx, 0.026, (hind ? [-0.171, -0.150, -0.150, -0.171] : [0.306, 0.329, 0.329, 0.306])[k]), N.set(0, 0.6, 0.8), E.set(tx * 2, -0.55, 1), 0.026, 0.011, 0.15, 2);
   }
-  return { root, seat: young(root), norm, dir, look, n: all };
+  /* Those that show from furthest off come first (furMaterial thins them out with distance), so that only as many need be
+     drawn as can be seen from where you are. far: how far off each still shows, for a fox of size 1. */
+  const until = Float32Array.from({ length: all }, (_, i) => (look[i * 4 + 3] > 0.5 ? 1e9 : (look[i * 4] / (0.00105 * 2.1)) * (1.28 / look[i * 4 + 2]) ** (1 / 1.45)));
+  const order = Uint32Array.from({ length: all }, (_, i) => i).sort((p, q) => until[q] - until[p] || p - q);
+  const sorted = (from, size) => { const to = new Float32Array(from.length); order.forEach((i, k) => { for (let c = 0; c < size; c++) to[k * size + c] = from[i * size + c]; }); return to; };
+  const rest = sorted(root, 3);
+  return { root: rest, seat: young(rest), norm: sorted(norm, 3), dir: sorted(dir, 3), look: sorted(look, 4), far: sorted(until, 1), n: all };
 }
 
 const POSED = /* glsl */ `
@@ -470,7 +476,14 @@ export function makeFox(data, { calm, small }) {
   for (const [k, from, n] of [['aRoot', 'seat', 3], ['aRest', 'root', 3], ['aNorm', 'norm', 3], ['aDir', 'dir', 3], ['aLook', 'look', 4]]) lock.setAttribute(k, new THREE.InstancedBufferAttribute(sown[from], n));
   carry(lock, sown.root, THREE.InstancedBufferAttribute);
   lock.instanceCount = sown.n;
-  for (const m of [new THREE.Mesh(skin, skinMaterial(uniforms)), new THREE.Mesh(lock, furMaterial(uniforms))]) { m.frustumCulled = false; coat.add(m); }
+  const ball = new THREE.Sphere(), pelt = new THREE.Mesh(lock, furMaterial(uniforms));   /* ball: the room it takes up, with its brush flying */
+  for (const m of [new THREE.Mesh(skin, skinMaterial(uniforms)), pelt]) { m.boundingSphere = ball; coat.add(m); }
+  pelt.onBeforeRender = (_, __, camera) => {
+    const off = (Math.max(0, camera.position.distanceTo(ball.center) - ball.radius) / uniforms.uSize.value) * 0.999;
+    let lo = 0, hi = sown.n;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (sown.far[mid] > off) lo = mid + 1; else hi = mid; }
+    lock.instanceCount = lo;
+  };
 
   /* ---- what it wears and looks with, each in the measure of the standing fox, hung on its bone ---- */
   const wear = (mesh, on) => { const j = BONES[on][1]; mesh.geometry.translate(-j[0], -j[1], -j[2]); bone[on].add(mesh); return mesh; };
@@ -810,6 +823,8 @@ export function makeFox(data, { calm, small }) {
 
     const floor = sit > 0.5 ? s.y : at.y;
     uniforms.uSize.value = size;
+    ball.center.copy(group.position).y += 0.6 * size;
+    ball.radius = 2 * size;
     uniforms.uFloor.value = up > 0 ? -99 : floor;
     group.updateMatrixWorld(true);
     lumps(size);
