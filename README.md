@@ -4,10 +4,12 @@ Welcome to my portfolio website! I'm Kabyik Kayal
 
 ## About Me
 
-I'm a Data Scientist with expertise in machine learning, statistical analysis, and data visualization. I work on solving complex business problems using data-driven approaches.
+I'm an AI Platform Engineer and game designer working on LLMs, MLOps and agentic workflows.
 
 Feel free to explore my projects and reach out for collaborations!
 
 ## Website details
 
-This website is completely built with the help of Github Copilot Pro.
+The site is a painted valley you walk through, drawn live with [three.js](https://threejs.org). The same pages can also be read without it, as an ordinary scroll.
+
+To see it on your own computer, run `world/preview.cmd` (needs Python).
