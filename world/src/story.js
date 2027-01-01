@@ -139,7 +139,8 @@ function lettering(el, p, skins) {
     c.width = w; c.height = Math.round(w * p.h / p.w);
     draw();
   };
-  return { map, size };
+  const free = () => { if (icon) icon.onload = null; map.dispose(); };
+  return { map, size, free };
 }
 
 /* what is cut through a lantern's wall: a mark above a name, in white */
@@ -191,6 +192,8 @@ function card(w, h, r, thick = false) {
   }
   return cards.get(key);
 }
+/* a shape made for one layout only, let go with it */
+const once = (geometry) => { geometry.userData.once = true; return geometry; };
 const POLE = new THREE.CylinderGeometry(0.5, 0.56, 1, 9);
 /* a wall that swells a little in the middle, one unit from hook to foot */
 const SHELL = new THREE.LatheGeometry(Array.from({ length: 21 }, (_, i) => { const u = i / 10 - 1; return new THREE.Vector2(0.345 - 0.055 * Math.abs(u) ** 3, -0.545 + u * 0.305); }), 56).rotateY(Math.PI);
@@ -357,7 +360,7 @@ export function story(stops, post, gltf) {
       }
       p.thread = add(s.board, BOX, mats.rope);
     }
-    add(s.board, mergeGeometries(ties), mats.rope).scale.setScalar(1 / k);
+    add(s.board, once(mergeGeometries(ties)), mats.rope).scale.setScalar(1 / k);
     for (const r of new Set(s.parts.map((p) => p.rail))) if (pole(r)) {
       const bar = add(s.board, POLE, mats.dark);
       bar.rotation.z = Math.PI / 2;
@@ -370,7 +373,11 @@ export function story(stops, post, gltf) {
   /* ---- build the meshes for one layout of one stop ---- */
   function build(s, shape) {
     const L = s.stage[shape];
-    if (s.board) s.base.remove(s.board);
+    if (s.board) {   /* the card gives up what only the old layout used; shapes and boards are shared and stay */
+      s.base.remove(s.board);
+      s.board.traverse((m) => m.geometry?.userData.once && m.geometry.dispose());
+      for (const p of s.parts) { p.words?.free(); p.etched?.dispose(); }
+    }
     const board = new THREE.Group();
     s.base.add(board);
     s.board = board;
@@ -426,7 +433,8 @@ export function story(stops, post, gltf) {
         front(RIPPLED, drifting(skins.leaf, posters[p.n].map, p.wet), p.w, p.h, 1);
         z = 0.6;
       } else if (p.kind === 'lantern') {
-        add(body, SHELL, pierced(etching(el.textContent.trim()), lit, n * 1.9)).scale.setScalar(p.h);
+        p.etched = etching(el.textContent.trim());
+        add(body, SHELL, pierced(p.etched, lit, n * 1.9)).scale.setScalar(p.h);
         const tin = piece('tinlantern');
         tin.computeBoundingBox();
         add(body, tin, mats.paint).scale.setScalar(p.h);
@@ -474,7 +482,7 @@ export function story(stops, post, gltf) {
     /* the slack ropes the lanterns hang from, and the cane that holds their far end */
     for (const [x0, x1, y, deep] of L.ropes || []) {
       const points = Array.from({ length: 13 }, (_, i) => { const x = x0 + ((x1 - x0) * i) / 12; return new THREE.Vector3(...px(x, y + sag(x, x0, x1, deep)), 0); });
-      add(board, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 30, 2, 6), mats.dark);
+      add(board, once(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 30, 2, 6)), mats.dark);
     }
     if (L.ropes) {
       const cane = add(board, POLE, mats.dark), [x, y] = px(L.ropes[0][0], L.ropes[0][2] - 20);

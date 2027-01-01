@@ -193,10 +193,14 @@ export function copyOf(el, p) {
     if (now - blinked > 530) { blinked = now; dark = !dark; own.stale = true; }
   };
   const typing = () => { dark = false; blinked = performance.now(); again(); };
-  for (const name of ['input', 'focusin', 'focusout', 'keyup', 'pointerup']) el.addEventListener(name, typing);
-  for (const name of ['pointerover', 'pointerout', 'transitionend', 'scroll', 'reset']) el.addEventListener(name, again, true);
-  new MutationObserver((list) => list.some((m) => m.target !== el || m.type === 'childList') && again()).observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'disabled'] });
+  const ears = new AbortController(), { signal } = ears;
+  for (const name of ['input', 'focusin', 'focusout', 'keyup', 'pointerup']) el.addEventListener(name, typing, { signal });
+  for (const name of ['pointerover', 'pointerout', 'transitionend', 'scroll', 'reset']) el.addEventListener(name, again, { capture: true, signal });
+  const eyes = new MutationObserver((list) => list.some((m) => m.target !== el || m.type === 'childList') && again());
+  eyes.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'disabled'] });
   copies.add(again);
+  /* another copy takes its place */
+  own.free = () => { ears.abort(); eyes.disconnect(); copies.delete(again); map.dispose(); };
   return own;
 }
 const all = () => copies.forEach((f) => f());
