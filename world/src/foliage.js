@@ -200,10 +200,98 @@ function blossomSpray(seed, far = false) {
   return build(pos, leaf, idx);
 }
 
+/* Far off a tree is its own picture, painted once from many sides (treePictures) and set up as a card that turns to the viewer.
+   What is kept in it is not colour but how each leaf lies, so light, mist and wind treat it as they do the tree itself. It shows
+   the side that faced the viewer when it took the tree's place, and keeps it, and the light on it, however the viewer moves */
+const YAWS = 24, CELL = small ? 112 : 160, looks = [], uLookA = { value: null }, uLookB = { value: null };
+const cardVertex = `
+uniform float uTime; uniform vec3 uShape[6];
+in vec4 aAt; in vec4 aHow;
+out vec3 vW; out vec2 vStill; out vec2 vUv; out vec3 vSide; out float vKind; out float vTint;
+${NOISE_GLSL}
+void main(){
+  float row = floor(aHow.x/32.), col = aHow.x - row*32., a = aHow.y; vec3 shape = uShape[int(row+.5)];   /* half as wide, half as high, its middle */
+  vec3 to = vec3(cameraPosition.x-aAt.x, 0., cameraPosition.z-aAt.z); to /= max(length(to), .01);
+  vec2 q = position.xy*shape.xy*aAt.w + vec2(0., shape.z*aAt.w);
+  vec3 w = aAt.xyz + vec3(to.z*q.x, q.y, -to.x*q.x);
+  vStill = vec2((cos(a) - sin(a)*.7)*q.x + aAt.x + aAt.z*.7, w.y + (aAt.z - sin(a)*q.x)*.2);
+  float gust = vn(aAt.xz*.13 - uTime*vec2(.45,.2)), up = mod(row,2.) > .5 ? 1.8 : .95;
+  w += vec3(1.,0.,.45)*(gust-.36)*.09*max(q.y/(aAt.w*up)+.6, 0.);
+  vW = w; vSide = vec3(sin(a), cos(a), 0.); vTint = aHow.z; vKind = aHow.w;
+  vUv = (vec2(col,row) + position.xy*.5+.5)/vec2(${YAWS}., 6.);
+  gl_Position = projectionMatrix*viewMatrix*vec4(w,1.);
+  vec4 near = projectionMatrix*viewMatrix*vec4(w + to*aAt.w*.45, 1.);   /* it hides what its middle would, not what the card cuts through */
+  gl_Position.z = near.z/near.w*gl_Position.w;
+}`;
+const cardFragment = `
+uniform float uClipY; uniform sampler2D uLookA, uLookB;
+in vec3 vW; in vec2 vStill; in vec2 vUv; in vec3 vSide; in float vKind; in float vTint; out vec4 o;
+${NOISE_GLSL}${LIGHT_GLSL}${RAMP_GLSL}
+void main(){
+  vec4 A = texture(uLookA, vUv, -.6); vec3 B = texture(uLookB, vUv, -.6).rgb;
+  if(vW.y < uClipY) discard;
+  if(A.a < (uClipY > -1. ? .5 : .1)) discard;
+  vec3 n = A.rgb/A.a*2.-1.; B /= A.a;
+  vec3 N = vec3(vSide.y,0.,-vSide.x)*n.x + vec3(0.,1.,0.)*n.y + vec3(vSide.x,0.,vSide.y)*n.z;
+  vec3 b = dabs(vStill/7., 3.);
+  float t = (.10 + .82*(dot(normalize(N),uSun)*.5+.5)) * mix(.48,1.03,B.r*1.25) + (B.g-.5)*.10 + vTint*.05 + b.x*.15;
+  vec3 c = ramp(vKind, t) * vec3(1.+vTint*.09, 1., 1.-vTint*.09);
+  o = vec4(haze(c, vW), A.a);   /* how much of the dot is covered; what is kept there is none, as with all leaves */
+}`;
+export function treePictures(renderer) {
+  /* row by row on a small sheet with soft edges, and from there to where they are kept */
+  const target = new THREE.WebGLRenderTarget(YAWS * CELL, 6 * CELL, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const sheet = new THREE.WebGLRenderTarget(YAWS * CELL, CELL, { count: 2, samples: 4 }), scene = new THREE.Scene(), whole = new THREE.Scene(), cam = new THREE.Camera(), old = renderer.getRenderTarget(), clears = renderer.autoClear;
+  const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { uA: { value: sheet.textures[0] }, uB: { value: sheet.textures[1] }, uUp: { value: 0 } },
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: 'uniform sampler2D uA, uB; uniform int uUp; layout(location=0) out vec4 a; layout(location=1) out vec4 b; void main(){ ivec2 p = ivec2(gl_FragCoord.xy) - ivec2(0, uUp); a = texelFetch(uA, p, 0); b = texelFetch(uB, p, 0); }' }));
+  copy.frustumCulled = false;
+  whole.add(copy);
+  for (const k of looks) {
+    const g = new THREE.InstancedBufferGeometry();
+    for (const name of ['position', 'aLeaf', 'aOut']) g.setAttribute(name, k.geo.attributes[name]);
+    g.setIndex(k.geo.index);
+    g.setDrawRange(0, k.geo.userData.fine || Infinity);
+    g.instanceCount = YAWS;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uFat: { value: k.fat }, uShape: { value: k.shape } },
+      vertexShader: `uniform vec3 uFat, uShape; in float aLeaf; in vec4 aOut; out vec3 vN; out vec2 vHow;
+        void main(){ float a = float(gl_InstanceID)*${(2 * Math.PI / YAWS).toFixed(6)}; vec3 to = vec3(sin(a),0.,cos(a)), r = vec3(to.z,0.,-to.x), p = position*uFat, n = normalize(aOut.xyz*uFat);
+          vN = vec3(dot(n,r), n.y, dot(n,to)); vHow = vec2(aOut.w*.8, aLeaf);
+          vec2 q = vec2(dot(p,r), p.y-uShape.z)/uShape.xy*.5+.5;
+          gl_Position = vec4((vec2(float(gl_InstanceID), 0.) + q)/vec2(${YAWS}.,1.)*2.-1., -dot(p,to)/4., 1.); }`,
+      fragmentShader: 'in vec3 vN; in vec2 vHow; layout(location=0) out vec4 a; layout(location=1) out vec4 b; void main(){ a = vec4(normalize(vN)*.5+.5, 1.); b = vec4(vHow, 0., 1.); }' }));
+    m.frustumCulled = false;
+    scene.clear().add(m);
+    renderer.autoClear = true;
+    renderer.setRenderTarget(sheet);
+    renderer.render(scene, cam);
+    renderer.autoClear = false;
+    target.viewport.set(0, k.row * CELL, YAWS * CELL, CELL);
+    copy.material.uniforms.uUp.value = k.row * CELL;
+    renderer.setRenderTarget(target);
+    renderer.render(whole, cam);
+    m.material.dispose();
+  }
+  renderer.autoClear = clears;
+  renderer.setRenderTarget(old);
+  sheet.dispose();
+  copy.material.dispose();
+  [uLookA.value, uLookB.value] = target.textures;
+}
+
 /* blossom is drawn petal by petal only close by, and plainly everywhere else and in the water's reflection */
 export const lean = { on: false };   /* a card that cannot keep up is given the plain shapes sooner */
-const knots = [], heaps = [], both = [];   /* heaps: on a phone, leaves of which the water and far-off places show only some. both: leaves with a fine and a plain shape */
+const woodlots = [], knots = [], heaps = [], both = [];   /* heaps: on a phone, leaves of which the water and far-off places show only some. both: leaves with a fine and a plain shape */
 export function focus(camera, mirrored) {   /* no camera: everything in full, for the shadows */
+  for (const k of woodlots) {
+    const far = !!camera && camera.position.distanceTo(k.ball.center) - k.ball.radius > (mirrored ? 45 : 85) * (lean.on ? 0.7 : 1);
+    k.cards.visible = far;
+    k.mesh.visible = !far;
+    if (!camera) continue;
+    if (far && (mirrored ? !k.set : !k.shown)) { k.face(camera.position); k.set = true; }
+    if (!mirrored) k.shown = far;
+    else if (!far) k.set = false;
+  }
   if (!camera) {
     for (const { g } of both) g.setDrawRange(0, g.userData.fine);
     for (const { g } of heaps) g.setDrawRange(0, Infinity);
@@ -355,6 +443,7 @@ export function farTrees(trees) {
     if (small && geo.userData.heap) heaps.push({ mesh, g: geo, n: geo.index.count, far: true });
     if (geo.userData.plain) both.push({ mesh, g: geo, from: geo.userData.from });
     group.add(mesh);
+    return mesh;
   };
   /* wood by wood, so that those out of sight cost nothing */
   const woods = (list, size) => {
@@ -362,12 +451,18 @@ export function farTrees(trees) {
     list.forEach((t, i) => { const key = `${Math.floor(t.x / size)},${Math.floor(t.z / size)}`; (cells.get(key) || cells.set(key, []).get(key)).push(i); });
     return [...cells.values()];
   };
+  const card = new THREE.PlaneGeometry(2, 2), shapes = [], cardMat = material(cardVertex, cardFragment, { uRamp, uLookA, uLookB, uShape: { value: shapes } }, { side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor });
   for (const detail of [0, 1, 2]) {
     for (const pine of [false, true]) {
       const list = trees.filter((t) => t.pine === pine && t.detail === detail);
       const geo = pine ? fir(11 + detail, [6, 9, small ? 10 : 12][detail], [9, 15, small ? 16 : 21][detail]) : farCrown(13 + detail, (small ? [100, 560, 1300] : [130, 900, 2700])[detail], (small ? [0.19, 0.105, 0.077] : [0.17, 0.085, 0.056])[detail]);
       if (!detail && !pine) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.06, p.getY(i) * 1.06, p.getZ(i) * 1.06); }
       const tint = list.map(() => R() * 2 - 1), turn = list.map(() => R() * 6.3);
+      const fat = pine ? new THREE.Vector3(0.9, 1.8, 0.9) : new THREE.Vector3(1, 0.95, 1), row = detail * 2 + (pine ? 1 : 0), p = geo.attributes.position;
+      let wide = 0, low = 9, high = -9;
+      for (let i = 0; i < p.count; i++) { wide = Math.max(wide, Math.hypot(p.getX(i), p.getZ(i)) * fat.x); low = Math.min(low, p.getY(i) * fat.y); high = Math.max(high, p.getY(i) * fat.y); }
+      shapes[row] = new THREE.Vector3(wide * 1.15, (high - low) * 0.575, (high + low) / 2);   /* and a clear edge, so that no tree shows in its neighbour's picture */
+      looks.push({ geo, fat, row, shape: shapes[row] });
       for (const part of woods(list, detail ? 32 : 65)) {
         const own = new THREE.BufferGeometry(), inst = new Float32Array(part.length * 4);
         for (const name of Object.keys(geo.attributes)) own.setAttribute(name, geo.attributes[name]);
@@ -375,12 +470,35 @@ export function farTrees(trees) {
         own.userData = { ...geo.userData, heap: pine || detail > 0, from: [9999, 50, 40][detail] };
         part.forEach((i, k) => inst.set([tint[i], 0, 0, KIND[list[i].kind]], k * 4));
         own.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4));
-        add(own, part, (i) => {
+        const whole = add(own, part, (i) => {
           const t = list[i];
           o.position.set(t.x, t.y + t.s * (pine ? 1.55 : 1.15), t.z);
           o.scale.set(t.s * (pine ? 0.9 : 1), t.s * (pine ? 1.8 : 0.95), t.s * (pine ? 0.9 : 1));
           o.rotation.set(0, turn[i], 0);
         }, mat);
+        const cards = new THREE.InstancedBufferGeometry(), at = new Float32Array(part.length * 4), how = new Float32Array(part.length * 4), step = (2 * Math.PI) / YAWS;
+        cards.setAttribute('position', card.attributes.position);
+        cards.setIndex(card.index);
+        const face = (eye) => {
+          part.forEach((i, k) => {
+            const side = ((Math.round((Math.atan2(eye.x - list[i].x, eye.z - list[i].z) - turn[i]) / step) % YAWS) + YAWS) % YAWS;
+            how[k * 4] = row * 32 + side;
+            how[k * 4 + 1] = side * step + turn[i];
+          });
+          cards.attributes.aHow.needsUpdate = true;
+        };
+        part.forEach((i, k) => {
+          const t = list[i];
+          at.set([t.x, t.y + t.s * (pine ? 1.55 : 1.15), t.z, t.s], k * 4);
+          how.set([0, 0, tint[i], KIND[t.kind]], k * 4);
+        });
+        cards.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
+        cards.setAttribute('aHow', new THREE.InstancedBufferAttribute(how, 4));
+        cards.instanceCount = part.length;
+        cards.boundingSphere = whole.boundingSphere;
+        const pictures = new THREE.Mesh(cards, cardMat);
+        woodlots.push({ mesh: whole, cards: pictures, face, ball: whole.boundingSphere });
+        group.add(pictures);
       }
     }
   }

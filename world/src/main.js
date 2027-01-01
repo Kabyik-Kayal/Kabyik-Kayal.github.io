@@ -7,7 +7,7 @@ import { U, SUN, SKY_BOX, material, cut, small } from './shared.js';
 import { ground, sky, woodland } from './land.js';
 import { massif, forestRidge } from './mountains.js';
 import { clouds, skyName } from './clouds.js';
-import { farTrees, focus, lean } from './foliage.js';
+import { farTrees, treePictures, focus, lean } from './foliage.js';
 import { props } from './props.js';
 import { grass, tufts, flowers, petals } from './life.js';
 import { butterflies } from './butterflies.js';
@@ -549,6 +549,7 @@ async function start() {
   await rest();
   add(forestRidge(), 2, 2);
   add(farTrees(woods), 2, 2);
+  treePictures(renderer);
   add(await clouds(renderer, rest), 2);
   await rest();
   add(grass(DETAIL), 1, 1);
