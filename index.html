@@ -47,7 +47,7 @@
       let view; try { view = localStorage.getItem('view'); } catch { /* private browsing */ }
       if (view !== 'plain' && !new URLSearchParams(location.search).has('plain')) {
         const draco = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/';
-        for (const href of [`world/assets/range${size}.bin.gz`, `world/assets/world${size}.glb`, 'world/assets/anchors.json', 'world/assets/fox.bin', `${draco}draco_wasm_wrapper.js`, `${draco}draco_decoder.wasm`])
+        for (const href of [`world/assets/range${size}.bin.gz`, `world/assets/world${size}.glb`, `world/assets/sight${size}.json`, 'world/assets/anchors.json', 'world/assets/fox.bin', `${draco}draco_wasm_wrapper.js`, `${draco}draco_decoder.wasm`])
           document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low', href }));
       }
     }</script>
@@ -81,6 +81,7 @@
     <link rel="modulepreload" href="world/src/race.js">
     <link rel="modulepreload" href="world/src/scribe.js">
     <link rel="modulepreload" href="world/src/shared.js">
+    <link rel="modulepreload" href="world/src/sight.js">
     <link rel="modulepreload" href="world/src/solids.js">
     <link rel="modulepreload" href="world/src/sound.js">
     <link rel="modulepreload" href="world/src/stops.js">

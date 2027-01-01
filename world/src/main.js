@@ -8,6 +8,7 @@ import { ground, sky, woodland } from './land.js';
 import { massif, forestRidge } from './mountains.js';
 import { clouds, skyName } from './clouds.js';
 import { farTrees, treePictures, focus, lean } from './foliage.js';
+import { sights, sight, stretch } from './sight.js';
 import { props } from './props.js';
 import { grass, tufts, flowers, petals } from './life.js';
 import { butterflies } from './butterflies.js';
@@ -350,12 +351,14 @@ function draw(t) {
   tale?.update(progress, t, camera, calm.matches);
   scene.updateMatrixWorld();   /* once for all that is drawn now */
   scene.matrixWorldAutoUpdate = false;
+  const where = override ? -1 : stretch(progress, arrive, trip);
   /* the reflection is taken every other time (every third on a slow card); the water knows where it was taken from, so it still lies in place */
   if ((still || missed || turns++ % (lean.on ? 3 : 2) === 0) && !(missed = !reflect())) {
     U.uClipY.value = -0.03;
     if (cut.ready) gl.enable(CUT);
     renderer.setRenderTarget(mirrorTarget);
     focus(mirrorCam, true);
+    sight(where, camera.aspect, true);
     const away = mirrored.filter((m) => m.thing.visible && camera.position.distanceTo(m.ball.center) - m.ball.radius > 24);
     for (const m of away) m.thing.visible = false;
     renderer.render(scene, mirrorCam);
@@ -363,6 +366,7 @@ function draw(t) {
     if (cut.ready) gl.disable(CUT);
   }
   focus(camera, false);
+  sight(where, camera.aspect, false);
   U.uClipY.value = -1e4;
   renderer.setRenderTarget(sceneTarget);
   renderer.render(scene, camera);
@@ -536,39 +540,43 @@ async function start() {
     fetch(new URL('../assets/anchors.json', import.meta.url)).then((r) => r.json()),
     fetch(new URL('../assets/fox.bin', import.meta.url)).then((r) => r.arrayBuffer()),
   ]);
+  const list = query.has('all') ? null : fetch(new URL(`../assets/sight${small ? '-small' : ''}.json`, import.meta.url)).then((r) => r.json()).catch(() => null);   /* without it everything is drawn */
+  const firm = [], stays = (group) => { firm.push(group); return group; };
   coming.catch(() => {});   /* heard of below, where it is waited for */
   /* the land needs nothing of what is still on its way, so it is laid out meanwhile */
   for (const [mat, to] of [[shadeMat, sceneTarget], [softMat, sceneTarget], [brightMat, sceneTarget], [blurMat, sceneTarget], [inkMat, sceneTarget], [lastMat, null], ...(small ? [] : [[growMat, null]])]) { quad.material = mat; renderer.setRenderTarget(to); renderer.compile(post, postCam); }
   gouache(renderer);
   drifts(renderer);
   const woods = woodland();
-  for (const part of add(ground(), 2).children) part.renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
-  add(sky(), 2).renderOrder = 5;
+  for (const part of stays(add(ground(), 2)).children) part.renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
+  const above = add(sky(), 2);
+  above.renderOrder = 5;
+  above.userData.stays = true;
   await rest();
-  add(await massif(), 2, 2);
+  stays(add(await massif(), 2, 2));
   await rest();
-  add(forestRidge(), 2, 2);
-  add(farTrees(woods), 2, 2);
+  stays(add(forestRidge(), 2, 2));
+  stays(add(farTrees(woods), 2, 2));
   treePictures(renderer);
   add(await clouds(renderer, rest), 2);
   await rest();
-  add(grass(DETAIL), 1, 1);
+  stays(add(grass(DETAIL), 1, 1));
   await rest();
-  add(tufts(DETAIL), 1, 1);
+  stays(add(tufts(DETAIL), 1, 1));
   compile();
 
   const [gltf, anchors, fox] = await coming;
   gltf.fox = fox;
   draco.dispose();
   const built = props(gltf, anchors, DETAIL);
-  add(built.group, 0);
+  stays(add(built.group, 0));
   grid = solids();
   grid.lay(built.group, (o) => o.userData.flat);
   grid.crowns(built.clumps, woods);
   arrived(0.4);
   await rest();
   add(water(built.foam, mirrorTarget.texture, mirrorM), 1).renderOrder = 4;
-  add(flowers(DETAIL, built.potted), 1);
+  stays(add(flowers(DETAIL, built.potted), 1));
   add(petals(built.clumps, grid), 1);
   add(butterflies(homes(), grid), 1);
   air = breeze();
@@ -589,6 +597,7 @@ async function start() {
   await rest();
   resize();
   scene.updateMatrixWorld(true);
+  if (!sights(firm, await list) && still) console.warn('assets/sight.json is of another valley: make it anew (world/blender/sight.js)');
   grid.lay(tale.group);
   things.lay(grid);
   mirrored = [...built.group.children, ...tale.group.children].map((thing) => {

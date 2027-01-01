@@ -3,6 +3,7 @@
    (Clump normals on leaf clusters follows trungduyng's Blender pipeline, also used by the MIT-licensed
    just-a-simple-tree; the sprays here are geometry, so edges stay clean without cut-out textures.) */
 import * as THREE from 'three';
+import { sight } from './sight.js';
 import { small, material, rng, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
 
 export const KIND = { green: 0, gold: 1, pink: 2, pale: 3, pine: 4, forest: 5, wisteria: 6 };
@@ -293,6 +294,7 @@ export function focus(camera, mirrored) {   /* no camera: everything in full, fo
     else if (!far) k.set = false;
   }
   if (!camera) {
+    sight();
     for (const { g } of both) g.setDrawRange(0, g.userData.fine);
     for (const { g } of heaps) g.setDrawRange(0, Infinity);
     return;
