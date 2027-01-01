@@ -8,6 +8,7 @@ import { makeFox, patch } from './fox.js';
 import { makeBook } from './book.js';
 import { art, blink } from './faces.js';
 import { wild } from './wild.js';
+import { race } from './race.js';
 import { feel, hand, passes } from './touch.js';
 import { ring, trickle, yip, flowing } from './sound.js';
 
@@ -15,19 +16,6 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (k) => k * k * (3 - 2 * k);
 const TAU = Math.PI * 2;
 
-/* water falling: streaks of white and blue that run downwards, cut out rather than blended */
-const falling = () => material(
-  `out vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`,
-  `uniform float uTime; in vec2 vUv; out vec4 o;
-   float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
-   float n(vec2 p){ vec2 i = floor(p), f = fract(p), u = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), u.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), u.x), u.y); }
-   void main(){
-     float x = vUv.x + (n(vec2(vUv.x*3., vUv.y*3. + uTime*2.))-.5)*.10;
-     float long_ = n(vec2(x*17., vUv.y*1.3 + uTime*2.6)), fine = n(vec2(x*46., vUv.y*3.2 + uTime*5.)), lump = n(vec2(x*7., vUv.y*4. + uTime*3.4));
-     float s = long_*.5 + fine*.25 + lump*.35, edge = abs(vUv.x - .5)*2. + (lump-.5)*.34;
-     float a = smoothstep(1.,.70,edge)*mix(.62,.97,smoothstep(.35,.65,s))*smoothstep(0.,.06,vUv.y+(fine-.5)*.06);
-     vec3 c = mix(vec3(.46,.72,.84), vec3(.86,.95,.98), smoothstep(.34,.58,s)); c = mix(c, vec3(1.), smoothstep(.58,.74,s) + smoothstep(.22,0.,vUv.y)*.6);
-     o = vec4(min(c,1.), a); }`, {}, over);
 const flat = (r, g, b) => material(
   `void main(){ vec4 p = vec4(position,1.);
      #ifdef USE_INSTANCING
@@ -120,15 +108,9 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
   /* ================= Projects: the wheel carries their pictures; the window tells of the one you pick ================= */
   const mill = stand('projects'), wheel = piece('wheel', solid());
   mill.add(wheel);
-  const falls = [[0.36, 0.5], [0.42, 1.9]].map(([w, h]) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), falling());
-    mill.add(m);
-    return m;
-  });
-  const DROPS = 44, drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.032, 1), flat(0.94, 0.98, 1), DROPS);
-  drops.frustumCulled = false;
-  mill.add(drops);
-  const o = new THREE.Object3D();
+  wheel.add(piece('wheel_drum', wheel.material));
+  const stream = race({ calm }), o = new THREE.Object3D();
+  mill.add(stream.group);
 
   const works = [...document.querySelectorAll('#projects .work')];
   const frames = works.map((work, i) => {
@@ -351,9 +333,6 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
     wheel.scale.setScalar(s);
     pins = (tall ? 1.38 : 1.22) * s;
     frames.forEach((f) => f.hang.scale.setScalar(tall ? 0.56 : 0.86));
-    falls[0].position.set(-2.46, 3.58, 1.5);
-    falls[1].position.set(-3.5, 0.9, 1.5);
-    falls.forEach((f) => (f.visible = !tall));
     crank.at.copy(wheel.position);
     crank.reach.setScalar(1.6 * s);
     shutters[0].position.set(0.1, 2.0, 1.17);
@@ -423,17 +402,7 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
     shutters[1].rotation.y = swingOut;
     const sheet = tale.place('projects').parts[0];
     if (sheet) { sheet.live = open > 0.7; sheet.sealed = open < 0.02; }
-    const s = wheel.scale.x, wet = clamp(0.5 + Math.abs(spin) * 0.35, 0.5, 2);
-    for (let i = 0; i < DROPS; i++) {
-      const top = i % 3 === 0 && !tall, k = (t * 1.5 + i / DROPS * 3) % 1, a = i * 2.4, side = 0.15 + (i % 5) * 0.07;
-      if (top) o.position.set(-2.4 + Math.cos(a) * side * k * 2.2, 3.42 + Math.sin(k * Math.PI) * 0.16 - k * k * 0.5, 1.5 + Math.sin(a) * side * k);
-      else o.position.set(wheel.position.x + Math.cos(a) * (0.25 + side * k * 2) * s, -0.1 + Math.sin(k * Math.PI) * (0.2 + (i % 3) * 0.12) * wet, wheel.position.z + 0.2 + Math.sin(a) * side * k * 1.6);
-      o.rotation.set(0, 0, 0);
-      o.scale.setScalar((1 - k) * (0.6 + wet * 0.45) * (tall ? 0.8 : 1));
-      o.updateMatrix();
-      drops.setMatrixAt(i, o.matrix);
-    }
-    drops.instanceMatrix.needsUpdate = true;
+    if (Math.abs(progress - index('projects')) < 2.5) stream.update(t, dt, wheel, spin, -mill.position.y, tall, Math.abs(progress - index('projects')) < 1);
 
     if (Math.abs(progress - index('games')) < 1) theatre(t, dt, quick, at('games'));
 
@@ -554,7 +523,7 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
   }
   /* what stands or turns here is solid too: the wheel through a whole turn, the curtains, the shutters */
   function lay(solid) {
-    const own = new Set([fox.group, fox.coat, fox.shade, life.group, sky]), was = wheel.rotation.z;
+    const own = new Set([fox.group, fox.coat, fox.shade, life.group, stream.group, sky]), was = wheel.rotation.z;
     const loose = (o) => { if (o.isInstancedMesh || o.isPoints) return true; for (let p = o; p; p = p.parent) if (own.has(p)) return true; return false; };
     solid.lay(movers, loose);
     for (let i = 1; i < 16; i++) { wheel.rotation.z = was + (i / 16) * TAU; solid.lay(wheel); }

@@ -46,7 +46,13 @@ export const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 5, y * 2.1) * 
 /* the stream runs along z, the bridge crosses it at z = 0. STREAM_GLSL below must match. */
 export const streamX = (z) => 2.6 * Math.sin(z * 0.085) * smooth(3, 16, Math.abs(z)) + 1.2 * Math.sin(z * 0.031 + 1) * smooth(10, 40, Math.abs(z));
 export const streamHalf = (z) => 4.6 + 0.7 * Math.sin(z * 0.17);
-export const shore = (x, z) => Math.abs(x - streamX(z)) - streamHalf(z) + 0.2 * Math.sin(z * 0.9 + x * 0.3) + 0.14 * Math.sin(z * 2.1 - x * 1.3);
+/* the pool dug into the bank under the mill wheel, in the mill's own measure: its middle, half its size, its round corners */
+const POOL = { x: streamX(-17) - streamHalf(-17) - 0.5, z: -17, c: Math.cos(72 * Math.PI / 180), s: Math.sin(72 * Math.PI / 180) };
+const pool = (x, z) => {
+  const dx = x - POOL.x, dz = z - POOL.z, u = Math.abs(dx * POOL.c - dz * POOL.s + 2.7) - 1.15, v = Math.abs(dx * POOL.s + dz * POOL.c - 2.2) - 0.95;
+  return Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0) - 0.2;
+};
+export const shore = (x, z) => Math.min(pool(x, z), Math.abs(x - streamX(z)) - streamHalf(z) + 0.2 * Math.sin(z * 0.9 + x * 0.3) + 0.14 * Math.sin(z * 2.1 - x * 1.3));
 /* the walk runs north up the east bank, mountains ahead. STREAM_GLSL's pathDist must match. */
 export const pathX = (z) => streamX(Math.min(z, 0)) + streamHalf(Math.min(z, 0)) + 5.5;
 export const pathDist = (x, z) => Math.min(
@@ -130,7 +136,8 @@ vec3 dabs(vec2 p, float lod){ return textureLod(uGouache, p, lod).rgb - .5; }
 export const STREAM_GLSL = /* glsl */ `
 float streamX(float z){ return 2.6*sin(z*.085)*smoothstep(3.,16.,abs(z)) + 1.2*sin(z*.031+1.)*smoothstep(10.,40.,abs(z)); }
 float streamHalf(float z){ return 4.6 + .7*sin(z*.17); }
-float shore(vec2 p){ return abs(p.x - streamX(p.y)) - streamHalf(p.y) + .2*sin(p.y*.9+p.x*.3) + .14*sin(p.y*2.1-p.x*1.3); }
+float shore(vec2 p){ vec2 q = p - vec2(${POOL.x.toFixed(4)}, ${POOL.z.toFixed(1)}); q = abs(vec2(q.x*${POOL.c.toFixed(5)} - q.y*${POOL.s.toFixed(5)} + 2.7, q.x*${POOL.s.toFixed(5)} + q.y*${POOL.c.toFixed(5)} - 2.2)) - vec2(1.15,.95);
+  return min(length(max(q,0.)) + min(max(q.x,q.y),0.) - .2, abs(p.x - streamX(p.y)) - streamHalf(p.y) + .2*sin(p.y*.9+p.x*.3) + .14*sin(p.y*2.1-p.x*1.3)); }
 float pathDist(vec2 p){ float a = abs(p.y - sin(p.x*.22)*1.6*smoothstep(7.,14.,abs(p.x)));
   float z = min(p.y, 0.), n = abs(p.x - streamX(z) - streamHalf(z) - 5.5);
   return min(a, p.y < 3. && p.y > -58. ? n : 99.); }

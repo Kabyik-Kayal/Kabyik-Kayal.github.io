@@ -204,11 +204,12 @@ def build(Builder, rng, paper_lantern):
         for k in range(8):
             a = k / 8 * math.tau
             b.box((1.4, 0.09, 0.11), (math.cos(a) * 0.72, y, math.sin(a) * 0.72), WOOD, rot=(0, -a, 0), bevel=0.018, cuts=5)
-    for k in range(16):
+    for k in range(16):   # its buckets: a floor, and a lip that leans up on the side going down, so that they hold water
         a = k / 16 * math.tau
-        b.box((0.5, 0.62, 0.06), (math.cos(a) * 1.47, 0, math.sin(a) * 1.47), WOOD_L, rot=(0, -a, 0), bevel=0.014, cuts=3, jitter=0.14)
-        t = a + 0.085
-        b.box((0.07, 0.62, 0.22), (math.cos(t) * 1.62, 0, math.sin(t) * 1.62), WOOD, rot=(0, -t, 0), bevel=0.012, cuts=2, jitter=0.14)
+        b.box((0.40, 0.62, 0.05), (math.cos(a) * 1.40, 0, math.sin(a) * 1.40), WOOD_L, rot=(0, -a, 0), bevel=0.014, cuts=3, jitter=0.14)
+        j, t = Vector((math.cos(a) * 1.57, 0, math.sin(a) * 1.57)), Vector((math.cos(a - 0.13) * 1.75, 0, math.sin(a - 0.13) * 1.75))
+        d = t - j
+        b.box((d.length, 0.62, 0.05), (j + t) / 2, WOOD, rot=(0, -math.atan2(d.z, d.x), 0), bevel=0.012, cuts=2, jitter=0.14)
     b.tube([(0, -0.4, 0), (0, 0, 0), (0, 0.4, 0)], 0.2, 0.2, DARK, sides=14, seg=4, gnarl=0.0)
     for y in (-0.45, -0.52):
         blob(b, (0.13, 0.06, 0.13), (0, y, 0), 0xD9A441)
@@ -410,4 +411,49 @@ def build(Builder, rng, paper_lantern):
     b = Builder()
     b.rock(0.5, (0, 0, 0), 0xB3A69C, squash=0.16, detail=3, rough=0.22, facets=7, mottling=0.24)
     out.append(b.object("flag"))
+    return out
+
+
+def race(Builder, rng):
+    """The long flume that brings the mill its water from a spring in the hillside, and the drum behind the wheel's
+    buckets. Built after everything else, so that the chance looks of what came before stay as they were."""
+    out, b = [], Builder()
+    for k in range(32):
+        a = (k + 0.5) / 32 * math.tau
+        b.box((0.04, 0.6, 0.245), (math.cos(a) * 1.215, 0, math.sin(a) * 1.215), WOOD, rot=(0, -a, 0), bevel=0.01, cuts=1, jitter=0.12)
+    out.append(b.object("wheel_drum"))
+
+    b = Builder()
+    hill = (0.25, 0.45, 0.45, 0.35, 0.55, 1.35, 2.25, 3.05, 4.15, 4.75)   # the ground under it, every 4 m (height() in src/shared.js)
+    turn, long, n = math.radians(10), 35.0, 12
+    def along(k, drop=0.0):
+        return Vector((-3.35 - math.sin(turn) * k, 0.9 + math.cos(turn) * k, 4.1 + 0.012 * k - drop))
+    side = Vector((math.cos(turn), math.sin(turn), 0))
+    for i in range(n):
+        a, e = along(i * long / n - 0.06), along((i + 1) * long / n + 0.06)
+        mid, yaw = (a + e) / 2 + Vector((0, 0, 0.012 * (i % 2))), math.atan2(e.y - a.y, e.x - a.x) + rng.uniform(-0.006, 0.006)
+        pitch = -math.atan2(e.z - a.z, math.hypot(e.x - a.x, e.y - a.y))
+        b.box(((e - a).length, 0.46, 0.06), mid, WOOD, rot=(0, pitch, yaw), bevel=0.015, cuts=2)
+        for s in (-1, 1):
+            b.box(((e - a).length, 0.07, 0.25), mid + side * s * 0.25 + Vector((0, 0, 0.09)), WOOD_L, rot=(0, pitch, yaw), bevel=0.018, cuts=2)
+        if not i:
+            continue
+        k = i * long / n   # a trestle under every joint
+        q, j = along(k), min(int(k / 4), len(hill) - 2)
+        foot = hill[j] + (hill[j + 1] - hill[j]) * (k / 4 - j) - 0.5
+        if q.z - foot < 0.9:
+            continue
+        b.box((0.72, 0.11, 0.11), (q.x, q.y, q.z - 0.09), DARK, rot=(0, 0, turn), bevel=0.02)
+        spread = 0.3 + 0.07 * (q.z - foot)
+        for s in (-1, 1):
+            top, low = q + side * s * 0.3, q + side * s * spread
+            b.tube([(low.x, low.y, foot), (top.x, top.y, q.z - 0.02)], 0.085, 0.065, DARK, sides=6, seg=3)
+        if q.z - foot > 2.2:   # braced crosswise
+            for s in (-1, 1):
+                p0, p1 = q + side * s * spread * 0.92, q - side * s * 0.32
+                b.tube([(p0.x, p0.y, foot + 0.9), (p1.x, p1.y, q.z - 0.35)], 0.04, 0.04, WOOD, sides=5, seg=2)
+    end = along(long)
+    for dx, dy, dz, r in ((-0.75, 0.1, -0.35, 0.75), (0.8, 0.3, -0.35, 0.8), (0.05, 1.0, 0.0, 0.95), (-1.3, 0.9, -0.3, 0.7), (1.35, 1.1, -0.2, 0.75), (-0.5, -0.7, -0.75, 0.45), (0.65, -0.8, -0.8, 0.5)):
+        b.rock(r, (end.x + dx, end.y + dy, end.z + dz), rng.choice(STONES), squash=0.75, detail=3, rough=0.3, facets=6, mottling=0.22)
+    out.append(b.object("flume"))
     return out

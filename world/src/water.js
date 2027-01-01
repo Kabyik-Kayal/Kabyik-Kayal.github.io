@@ -6,7 +6,7 @@ export function water(foam, reflection, mirrorMatrix) {
   const NX = 40, NZ = 320, pos = [], idx = [];
   for (let j = 0; j <= NZ; j++) {
     const z = 40 - (190 * j) / NZ;
-    for (let i = 0; i <= NX; i++) pos.push(streamX(z) + ((i / NX) * 2 - 1) * (streamHalf(z) + 1.4), 0, z);
+    for (let i = 0; i <= NX; i++) pos.push(streamX(z) + ((i / NX) * 2 - 1) * (streamHalf(z) + 1.4 + 1.4 * Math.exp(-(((z + 12.7) / 3) ** 2))), 0, z);   /* wider by the mill, for its pool */
   }
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const a = j * (NX + 1) + i, b = a + NX + 1;
@@ -15,10 +15,10 @@ export function water(foam, reflection, mirrorMatrix) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
-  const stones = foam.slice(0, 12);
+  const stones = foam.slice(0, 13);
   return new THREE.Mesh(g, material(
     `uniform mat4 uMirrorM; out vec3 vW; out vec4 vR; void main(){ vW = position; vR = uMirrorM*vec4(position,1.); gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    `uniform float uTime; uniform sampler2D uMirror; uniform vec3 uStone[12]; uniform vec4 uRings[10], uKoi[3]; in vec3 vW; in vec4 vR; out vec4 o;
+    `uniform float uTime; uniform sampler2D uMirror; uniform vec3 uStone[13]; uniform vec4 uRings[10], uKoi[3]; in vec3 vW; in vec4 vR; out vec4 o;
     ${NOISE_GLSL}${STREAM_GLSL}${LIGHT_GLSL}
     /* height of the ripples; the current runs toward +z and follows the bends */
     float ripple(vec2 p){
@@ -26,7 +26,7 @@ export function water(foam, reflection, mirrorMatrix) {
       float h = vn(q*vec2(.85,1.25) - vec2(0.,uTime*.75))*.55;
       h += vn(q*vec2(1.9,3.3) - vec2(uTime*.17,uTime*1.6))*.3;
       h += vn(q*vec2(4.6,7.6) - vec2(-uTime*.3,uTime*2.6))*.15;
-      for(int i=0;i<12;i++){
+      for(int i=0;i<13;i++){
         vec2 d = p - uStone[i].xy;
         float r = length(d*vec2(1.,d.y>0.?.45:1.)) - uStone[i].z;   /* wake drawn out downstream */
         h += sin(r*13. - uTime*6.)*exp(-max(r,0.)*2.6)*.16;
@@ -90,7 +90,7 @@ export function water(foam, reflection, mirrorMatrix) {
       float brk = vn(vW.xz*vec2(5.,3.) - vec2(0.,uTime*1.4))*.65 + vn(vW.xz*13. - vec2(0.,uTime*2.))*.35;
       float f = smoothstep(.62,.80, brk + smoothstep(-.35,.45,d)*.55 - .22);
       f *= smoothstep(-.5,.1,d);
-      for(int i=0;i<12;i++){
+      for(int i=0;i<13;i++){
         vec2 dv = vW.xz - uStone[i].xy;
         float r = length(dv*vec2(1.,dv.y>0.?.42:1.)) - uStone[i].z*.92;
         f = max(f, smoothstep(.66,.80, brk + exp(-max(r,0.)*6.)*.52 - .10)*(1.-smoothstep(.06,.38,r)));
@@ -108,5 +108,5 @@ export function water(foam, reflection, mirrorMatrix) {
       col = mix(col, vec3(.93,.97,.98)*mix(.72,1.,sh), clamp(f,0.,1.)*.86);
       o = vec4(haze(col, vW), 0.);
     }`,
-    { uMirror: { value: reflection }, uMirrorM: { value: mirrorMatrix }, uStone: { value: [...stones, ...Array(12 - stones.length).fill(new THREE.Vector3(999, 999, 0))] } }));
+    { uMirror: { value: reflection }, uMirrorM: { value: mirrorMatrix }, uStone: { value: [...stones, ...Array(13 - stones.length).fill(new THREE.Vector3(999, 999, 0))] } }));
 }

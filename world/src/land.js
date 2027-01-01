@@ -82,6 +82,11 @@ export function sky() {
 }
 
 /* where the distant trees stand: over the near slopes and thickly along the wooded ridge */
+const mill = STATIONS.find((s) => s.id === 'projects'), millTurn = (mill.turn * Math.PI) / 180;
+const inFlume = (x, z) => {   /* the mill's water comes down from the hillside this way (blender/places.py) */
+  const dx = x - mill.x, dz = z - mill.z, u = dx * Math.cos(millTurn) - dz * Math.sin(millTurn), v = dx * Math.sin(millTurn) + dz * Math.cos(millTurn);
+  return v < 0 && v > -39 && Math.abs(u + 3.2 - v * 0.176) < 2;
+};
 export function woodland() {
   const R = rng(31), list = [];
   const kinds = ['forest', 'forest', 'forest', 'green', 'gold'];
@@ -90,7 +95,8 @@ export function woodland() {
     if (d < 9 || Math.hypot(x, z + 6) < 30 || STATIONS.some((k) => Math.hypot(x - k.x, z - k.z - 3) < 13)) continue;
     if (fbm(x * 0.055, z * 0.055) < 0.47 || (Math.abs(x) < 45 && pathDist(x, z) < 6)) continue;
     const pine = R() < 0.42, gap = Math.min(...STATIONS.map((k) => Math.hypot(x - k.x, z - k.z))), detail = gap < 34 || Math.hypot(x, z - 10) < 42 ? 2 : Math.hypot(x, z) < 80 ? 1 : 0;
-    list.push({ x, z, y: height(x, z), s: 0.9 + R() * 1.1, pine, detail, kind: pine ? 'pine' : R() < 0.06 ? 'pink' : kinds[Math.floor(R() * kinds.length)] });
+    const one = { x, z, y: height(x, z), s: 0.9 + R() * 1.1, pine, detail, kind: pine ? 'pine' : R() < 0.06 ? 'pink' : kinds[Math.floor(R() * kinds.length)] };
+    if (!inFlume(x, z)) list.push(one);
   }
   for (let n = 0, tries = 0; tries < 30000 && n < 2100; tries++) {
     const x = (R() - 0.5) * 520, z = -122 - R() * 95, y = forestHeight(x, z);

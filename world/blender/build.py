@@ -445,6 +445,7 @@ objects += places.build(Builder, rng, paper_lantern)
 objects += creatures.build(Builder, rng)
 feathered = birds.build()
 objects += feathered
+objects += places.race(Builder, rng)
 
 # occlusion bake: assets spread far apart so they do not shade each other; glow parts hide from rays
 scene = bpy.context.scene

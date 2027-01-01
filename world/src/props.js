@@ -205,6 +205,7 @@ export function props(gltf, anchors, detail = 1) {
   for (const s of STATIONS) {
     const y = footing(s), ry = (s.turn * Math.PI) / 180;
     put(s.model, s.x, s.z, { y, ry });
+    if (s.model === 'mill') put('flume', s.x, s.z, { y, ry });
     if (gltf.scene.getObjectByName(`${s.model}_glow`)) put(`${s.model}_glow`, s.x, s.z, { y, ry, mat: glowMat });
   }
   /* stone lanterns beside the path, one before each place, on the side away from it */
@@ -241,9 +242,12 @@ export function props(gltf, anchors, detail = 1) {
   }
   for (const [x, z, s] of [[-6.6, 1.9, 0.5], [-5.9, -2.1, 0.62], [6.3, 2.0, 0.6], [6.8, -2.2, 0.4], [-7.4, -2.4, 0.3]]) stones.push([x, height(x, z) + s * 0.15, z, s]);
 
-  /* the water breaks round the foot of the mill wheel */
+  /* the water breaks round the foot of the mill wheel, and where its buckets pour out */
   const mill = STATIONS.find((s) => s.id === 'projects'), turn = (mill.turn * Math.PI) / 180;
-  foam.unshift(new THREE.Vector3(mill.x - 2 * Math.cos(turn) + 1.55 * Math.sin(turn), mill.z + 2 * Math.sin(turn) + 1.55 * Math.cos(turn), 0.75));
+  foam.unshift(new THREE.Vector3(mill.x - 2.4 * Math.cos(turn) + 1.6 * Math.sin(turn), mill.z + 2.4 * Math.sin(turn) + 1.6 * Math.cos(turn), 0.34));
+  const byMill = (x, z) => [mill.x + x * Math.cos(turn) + z * Math.sin(turn), mill.z - x * Math.sin(turn) + z * Math.cos(turn)];
+  foam.unshift(new THREE.Vector3(...byMill(-3.5, 1.5), 0.30));
+  for (const [x, z, s] of [[-4.55, 2.7, 0.42], [-4.62, 1.95, 0.34], [-4.6, 1.25, 0.46], [-4.15, 0.66, 0.36], [-3.45, 0.55, 0.3], [-1.75, 0.5, 0.34], [-1.1, 0.62, 0.3]]) { const [X, Z] = byMill(x, z); stones.push([X, 0.16, Z, s]); }
   /* and a flat stone beside it for the fox */
   const perch = [mill.x + 3.55 * Math.cos(turn) + 1.75 * Math.sin(turn), mill.z - 3.55 * Math.sin(turn) + 1.75 * Math.cos(turn)];
   stones.push([perch[0], 0.02, perch[1], 0.8]);
