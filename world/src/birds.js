@@ -13,11 +13,11 @@ const ROBIN = 0, BLUETAIL = 1, WHITE_EYE = 2, TIT = 3, LONGTAIL = 4, CRANE = 5;
 const PERCH = [
   ['hero', -1.2, 3.02, 1.27, TIT], ['hero', 1.5, 2.99, 1.27, ROBIN], ['hero', 3.3, 2.6, 1.27, LONGTAIL],
   ['about', 1.55, 0.02, 0.95, ROBIN], ['about', 1.95, 0.02, 0.45, TIT],
-  ['projects', 0.5, 4.98, 0.0, LONGTAIL], ['projects', 0.95, 4.98, 0.0, LONGTAIL], ['projects', 1.55, 4.98, 0, BLUETAIL],
-  ['games', 2.0, 0.5, 0.85, WHITE_EYE], ['games', 2.4, 0.5, 0.95, WHITE_EYE], ['games', 1.25, 0.06, 0.95, ROBIN],
-  ['blogs', -0.74, 0.69, 0.2, BLUETAIL], ['blogs', 0.42, 0.33, 1.15, TIT], ['blogs', -0.3, 0.33, 1.4, LONGTAIL],
-  ['skills', 2.45, 0.1, 0.35, WHITE_EYE], ['skills', 2.1, 0.1, 0.1, WHITE_EYE], ['skills', 3.55, 0.1, 0.5, TIT],
-  ['contact', 2.65, 1.79, 0.15, LONGTAIL], ['contact', -1.95, 0.1, 0.5, ROBIN], ['contact', -2.75, 0.75, 0.1, BLUETAIL],
+  ['projects', 0.5, 4.71, 0.0, LONGTAIL], ['projects', 0.95, 4.702, 0.0, LONGTAIL], ['projects', 1.55, 4.7, 0, BLUETAIL],
+  ['games', 2.0, 0.06, 0.85, WHITE_EYE], ['games', 2.4, 0.5, 0.95, WHITE_EYE], ['games', 1.25, 0.06, 0.95, ROBIN],
+  ['blogs', -0.74, 0.69, 0.2, BLUETAIL], ['blogs', 0.42, 0.33, 1.15, TIT], ['blogs', -0.3, 0.24, 1.4, LONGTAIL],
+  ['skills', 2.45, 0.15, 0.35, WHITE_EYE], ['skills', 2.1, 0.14, 0.1, WHITE_EYE], ['skills', 3.55, 0.135, 0.5, TIT],
+  ['contact', 2.65, 1.79, 0.15, LONGTAIL], ['contact', -1.95, 0.138, 0.5, ROBIN], ['contact', -2.75, 0.52, 0.1, BLUETAIL],
 ];
 const FLOCK = 9, SIZE = 0.25;
 
