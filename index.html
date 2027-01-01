@@ -4,15 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kabyik Kayal</title>
+    <title>Kabyik Kayal | AI Platform Engineer and Game Designer</title>
     <meta name="description"
-        content="Portfolio website of Kabyik Kayal, a AI/ML Engineer specializing in MLOps, Finetuning, and AI Agentic Workflows.">
+        content="Portfolio website of Kabyik Kayal, an AI Platform Engineer and game designer working on LLMs, MLOps and agentic workflows.">
     <meta name="keywords" content="AI Platform Engineer, ML Engineer, MLOps, Python, AI Engineer">
     <meta name="author" content="Kabyik Kayal">
     <!-- Open Graph / Social Media Meta Tags -->
     <meta property="og:title" content="Kabyik Kayal | AI Platform Engineer">
     <meta property="og:description"
-        content="Building AI that actually works in production. From Voice Cloning to LLMs - explore projects, blogs, and the chaos of a curious mind.">
+        content="Building AI that actually works in production. From LLM agents to browser games - explore projects, blogs, and the chaos of a curious mind.">
     <meta property="og:image" content="https://www.kabyik.in/assets/Shareable_Post_Image.png">
     <meta property="og:url" content="https://www.kabyik.in">
     <meta property="og:type" content="website">
@@ -20,789 +20,197 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Kabyik Kayal | AI Platform Engineer">
     <meta name="twitter:description"
-        content="Building AI that actually works in production. From Voice Cloning to LLMs - explore projects, blogs, and the chaos of a curious mind.">
+        content="Building AI that actually works in production. From LLM agents to browser games - explore projects, blogs, and the chaos of a curious mind.">
     <meta name="twitter:image" content="https://www.kabyik.in/assets/Shareable_Post_Image.png">
-    <!-- Preload critical resources -->
-    <link rel="preload" href="/css/main.css" as="style">
-    <link rel="preload"
-        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Playfair+Display:wght@400;500;600;700;800;900&family=Bebas+Neue&family=Dancing+Script:wght@500;600;700&display=swap"
-        as="style">
-    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" as="style">
-    <link rel="preload" href="assets/portfolio.jpg" as="image">
-    <link rel="stylesheet" href="/css/main.css">
-    <link
-        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Playfair+Display:wght@400;500;600;700;800;900&family=Bebas+Neue&family=Dancing+Script:wght@500;600;700&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
     <link rel="manifest" href="/site.webmanifest">
-    <script src="https://cdn.jsdelivr.net/npm/typed.js@2.0.12" defer></script>
-    <script src="js/scrollbar.js" defer></script>
-    <script src="js/butterflies.js" defer></script>
-    <script src="js/butterflyCursor.js" defer></script>
-    <!-- DNS prefetching -->
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-    <link rel="stylesheet" href="css/projects.css">
-    <link rel="stylesheet" href="css/mobile-projects.css">
-    <link rel="stylesheet" href="css/responsive.css">
-    <link rel="stylesheet" href="css/toast.css">
-    <link rel="stylesheet" href="css/cursor.css">
-    <link rel="stylesheet" href="css/creative-hero.css">
-    <link rel="stylesheet" href="css/bgm-toggle.css">
-    <noscript>
-        <style>
-            body.hero-waiting .hero-content .profile-wrapper,
-            body.hero-waiting .hero-content .hero-text .hero-greeting,
-            body.hero-waiting .hero-content .hero-text h1,
-            body.hero-waiting .hero-content .hero-text h1 span,
-            body.hero-waiting .hero-content .hero-text .role,
-            body.hero-waiting .hero-content .hero-text .hero-stats,
-            body.hero-waiting .hero-cta {
-                opacity: 1 !important;
-                transform: none !important;
-                visibility: visible !important;
-            }
-        </style>
-    </noscript>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Kaisei+Decol:wght@700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+    <link rel="stylesheet" href="world/world.css">
+    <link rel="preload" as="image" href="world/img/open/sketch-wide.webp" media="(min-aspect-ratio: 9/10)">
+    <link rel="preload" as="image" href="world/img/open/sketch-tall.webp" media="not all and (min-aspect-ratio: 9/10)">
+    <script src="world/src/page.js"></script>
+    <noscript><style>.open, .hangs { display: none }section { margin-bottom: 24px !important; min-height: 0 !important }</style></noscript>
+    <script type="importmap">{ "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }</script>
 </head>
 
-<body class="hero-waiting">
-    <!-- Background Music -->
-    <audio id="bgm-audio" loop autoplay>
-        <source src="assets/bgm.mp3" type="audio/mpeg">
-        Your browser does not support the audio element.
-    </audio>
-    <!-- BGM Toggle Button -->
-    <button id="bgm-toggle" aria-label="Toggle background music">
-        <i class="fas fa-volume-up"></i>
+<body>
+  <a class="skip" href="#about">Skip to content</a>
+  <div class="backdrop" aria-hidden="true"></div>
+  <canvas id="c" role="img" aria-label="A painted spring valley with a red footbridge over a stream, a cottage, blossom trees, butterflies and snowy mountains"></canvas>
+  <!-- while the valley loads: its first view in pencil, painted in as the parts arrive, until it comes alive -->
+  <div class="open" role="status"><span>Loading the valley</span></div>
+
+  <nav class="trail" aria-label="Sections">
+    <div class="links">
+      <a href="#hero"><span>Start</span></a><a href="#about"><span>About</span></a><a href="#projects"><span>Projects</span></a><a href="#games"><span>Games</span></a><a href="#blogs"><span>Blogs</span></a><a href="#skills"><span>Skills</span></a><a href="#contact"><span>Contact</span></a>
+    </div>
+  </nav>
+  <div class="hangs">
+    <button class="view" id="view" type="button" aria-pressed="false" aria-label="Read as a page" title="Read as a page">
+      <svg viewBox="0 0 44 40" aria-hidden="true"><g stroke="#4a2e3c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path fill="#b83a28" d="M4 9h36v25H4z"/><path fill="#fdf1d2" d="M22 10C17 5 10 5 6 7v22c5-2 11-1 16 3 5-4 11-5 16-3V7c-4-2-11-2-16 3Z"/><path fill="none" d="M22 10v22M10 13c3-1 6 0 8 1M10 19c3-1 6 0 8 1M34 13c-3-1-6 0-8 1M34 19c-3-1-6 0-8 1"/></g></svg>
     </button>
-    <script src="js/creative-hero.js"></script>
-    <canvas id="network-bg"></canvas>
-    <script type="module" src="./js/main.js" defer></script>
-    <!-- Header Section -->
-    <header>
-        <div class="butterflies-container"></div>
-        <nav>
-            <a href="#hero" class="logo">
-                <div class="logo-box">
-                    <span class="k-left">K</span>
-                </div>
-                <div class="logo-box">
-                    <span class="k-right">K</span>
-                </div>
-            </a>
-            <button class="mobile-menu-btn" aria-label="Toggle menu">
-                <i class="fas fa-bars"></i>
-            </button>
-            <ul>
-                <li><a href="#hero"><i class="fas fa-home"></i>Home</a></li>
-                <li><a href="#about"><i class="fas fa-user"></i>About</a></li>
-                <li><a href="#projects"><i class="fas fa-code"></i>Projects</a></li>
-                <li><a href="#blogs"><i class="fas fa-blog"></i>Blogs</a></li>
-                <li><a href="#skills"><i class="fas fa-cogs"></i>Skills</a></li>
-                <li><a href="#contact"><i class="fas fa-envelope"></i>Contact</a></li>
-            </ul>
-        </nav>
-    </header>
+    <button class="chime" id="music" type="button" aria-pressed="false" aria-label="Background music" title="Background music">
+      <svg viewBox="0 0 52 92" aria-hidden="true">
+        <g stroke="#4a2e3c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M26 0v22"/>
+          <circle cx="26" cy="22" r="3" fill="#b83a28"/>
+          <path fill="#cfeaf6" d="M9 49C9 33 16 25 26 25s17 8 17 24c-5 3-9-1-17 2s-12-1-17-2Z"/>
+          <path fill="none" stroke="#fff" stroke-width="2.4" d="M15 44c0-8 3-12 7-14"/>
+          <g fill="#f39ab4" stroke-width=".9"><circle cx="33" cy="36" r="3"/><circle cx="37" cy="40" r="3"/><circle cx="31" cy="41" r="3"/></g>
+          <circle cx="34" cy="39" r="1.6" fill="#ffd86b" stroke="none"/>
+          <path d="M26 51v12"/>
+          <g>
+            <path fill="#fdf1d2" d="M18 59h16l-1 31-7-3-7 3Z"/>
+            <path fill="none" stroke="#b83a28" stroke-width="1.8" d="M28 66v11a3 2.4 0 1 1-1-1.8M28 66l4 3"/>
+          </g>
+        </g>
+      </svg>
+    </button>
+  </div>
+  <audio id="bgm" src="assets/bgm.mp3" loop preload="none"></audio>
 
-    <main>
-        <!-- Hero Section -->
-        <section id="hero">
-            <!-- Decorative Elements -->
-            <div class="hero-decorations">
-                <div class="deco-shape deco-1"></div>
-                <div class="deco-shape deco-2"></div>
-                <div class="deco-shape deco-3"></div>
-                <div class="deco-line deco-line-1"></div>
-                <div class="deco-line deco-line-2"></div>
-            </div>
-            <div class="hero-content">
-                <div class="profile-wrapper">
-                    <div class="profile-frame">
-                        <div class="profile-container parallax" data-speed="0.1">
-                            <img src="assets/portfolio.jpg" alt="Kabyik" class="profile-image">
-                        </div>
-                    </div>
-                    <div class="profile-label">
-                        <span class="label-text">Interning:)</span>
-                    </div>
-                </div>
-                <div class="hero-text">
-                    <div class="hero-greeting">
-                        <span class="greeting-quote-mark" aria-hidden="true">&ldquo;</span>
-                        <span class="greeting-text">To define is to Limit</span>
-                    </div>
-                    <h1 class="gradient-text">
-                        <span class="name-intro">I'm</span>
-                        <span class="name-main">Kabyik</span>
-                        <span class="name-accent">Kayal</span>
-                    </h1>
-                    <p id="role" class="role"></p>
-                    <div class="hero-stats">
-                        <div class="stat-item">
-                            <span class="stat-number" style="font-family: 'Poppins', sans-serif; letter-spacing: 0px;">NextGenAI</span>
-                            <span class="stat-label">Remote</span>
-                        </div>
-                        <div class="stat-divider"></div>
-                        <div class="stat-item">
-                            <span class="stat-number">21+</span>
-                            <span class="stat-label">Years Survived</span>
-                        </div>
-                        <div class="stat-divider"></div>
-                        <div class="stat-item">
-                            <span class="stat-number">IIT</span>
-                            <span class="stat-label">Madras BS</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="hero-cta">
-                <a href="#projects" class="btn static-btn">
-                    <span class="btn-text">View My Work</span>
-                    <span class="btn-icon"><i class="fas fa-arrow-right"></i></span>
-                </a>
-            </div>
-        </section>
+  <main>
+    <section id="hero">
+      <div class="title">
+        <p class="quote"><span class="mark" aria-hidden="true">&ldquo;</span><span>To define is to Limit</span></p>
+        <h1>Kabyik Kayal</h1>
+        <ul class="stats"><li><b>VRCLE</b><span>Remote</span></li><li><b>21+</b><span>Years Survived</span></li><li><b>IIT</b><span>Madras BS</span></li></ul>
+        <div class="actions"><a class="btn" href="#projects">View my work</a><a class="btn light" href="assets/resume.pdf" download>Download resume</a></div>
+      </div>
+    </section>
 
-        <!-- About Section -->
-        <section id="about" class="card-section">
-            <h2>About Me</h2>
-            <div class="about-content">
-                <div class="about-text">
-                    <p>Hey! I'm a <strong>Data Science</strong> undergrad at IIT Madras who spends most of my time
-                        building <strong>AI models</strong> and trying to make them actually work in
-                        <strong>production</strong> (spoiler: it's harder than it looks). When I'm not debugging code or
-                        wrestling with <strong>deployment pipelines</strong>, you'll catch me grinding games, watching
-                        anime, or going down mythology rabbit holes. Balance, right?
-                    </p>
-                    <p>I'm that person who can't stop asking <strong>"but why does it work that way?"</strong> which has
-                        led to a pretty chaotic portfolio ranging from <strong>Anime Recommendation</strong> to
-                        <strong>Voice Cloning</strong> Apps. If it involves data and sounds interesting, I'm probably
-                        building it.
-                    </p>
-                    <p>Right now, I'm obsessed with <strong>Large Language Models</strong> and <strong>MLOps</strong>. I
-                        write about what I learn because honestly, I wish someone had explained this stuff to me when I
-                        started. Based in Kolkata, always building something at the intersection of creativity and code.
-                        Want to talk about <strong>AI research</strong>, collaborate on a project, or debate which anime
-                        arc is the best? <strong>Let's connect!</strong></p>
-                </div>
-                <div class="resume-container">
-                    <div class="resume-download">
-                        <i class="fas fa-file-pdf resume-icon"></i>
-                        <h3>My Resume</h3>
-                        <p>Check out my resume to learn more about my experiences</p>
-                        <a href="assets/resume.pdf" class="download-resume" download>
-                            <i class="fas fa-download"></i>
-                            <span>Download Resume</span>
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </section>
+    <section id="about" class="right">
+      <div class="card">
+        <div class="sheet">
+        <h2>About me</h2>
+        <p class="where">Down by the stream</p>
+        <p>Hey! I'm a <strong>Data Science</strong> undergrad at IIT Madras who spends most of my time building <strong>AI models</strong> and trying to make them actually work in <strong>production</strong> (spoiler: it's harder than it looks). <i class="cut"></i>When I'm not debugging code or wrestling with <strong>deployment pipelines</strong>, you'll catch me grinding games, watching anime, or going down mythology rabbit holes. Balance, right? <i class="cut"></i></p>
+        <p>I'm that person who can't stop asking <strong>"but why does it work that way?"</strong> which has led to a pretty chaotic portfolio ranging from <strong>Anime Recommendation</strong> to a <strong>Chai Stall Tycoon</strong> game. <i class="cut"></i>If it involves data and sounds interesting, I'm probably building it. <i class="cut"></i></p>
+        <p>Right now, I'm obsessed with <strong>Large Language Models</strong> and <strong>MLOps</strong>, and I have caught the game design bug. <i class="cut"></i>I write about what I learn because honestly, I wish someone had explained this stuff to me when I started. <i class="cut"></i>Based in Kolkata, always building something at the intersection of creativity and code. <i class="cut"></i>Want to talk about <strong>AI research</strong>, collaborate on a project, or debate which anime arc is the best? <strong>Let's connect!</strong></p>
+        <a class="btn" href="assets/resume.pdf" download>Download resume</a>
+        </div>
+      </div>
+    </section>
 
-        <!-- Projects Section -->
-        <section id="projects" class="card-section">
-            <h2>Projects</h2>
-            <div class="projects-container">
-                <button class="slider-btn prev-btn" aria-label="Previous Project"><i
-                        class="fas fa-chevron-left"></i></button>
-                <div class="project-grid">
-                    <div class="project-card">
-                        <div class="project-image-container">
-                            <img src="assets/projects/cogito.png" alt="Cogito" class="project-image">
-                        </div>
-                        <div class="project-header">
-                            <h3>Cogito</h3>
-                        </div>
-                        <div class="project-content">
-                            <p>A Self-Correcting Graph RAG that refuses to hallucinate by auditing responses
-                                against source documents.</p>
-                            <div class="project-tech-stack">
-                                <span class="tech-tag">LangGraph</span>
-                                <span class="tech-tag">ChromaDB</span>
-                                <span class="tech-tag">Llama.cpp</span>
-                            </div>
-                        </div>
-                        <div class="project-links">
-                            <a href="https://github.com/Kabyik-Kayal/Cogito" class="btn" title="View Code">
-                                <i class="fab fa-github"></i>
-                                <span>Code</span>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="project-card">
-                        <div class="project-image-container">
-                            <img src="assets/projects/UnArxiv.png" alt="UnArxiv" class="project-image">
-                        </div>
-                        <div class="project-header">
-                            <h3>UnArxiv</h3>
-                        </div>
-                        <div class="project-content">
-                            <p>Simplifies arXiv abstracts using knowledge distillation
-                                from Kimi K2 to a LoRA-finetuned Qwen 2.5 3B, running locally on XPU.</p>
-                            <div class="project-tech-stack">
-                                <span class="tech-tag">Qwen 2.5</span>
-                                <span class="tech-tag">LoRA</span>
-                                <span class="tech-tag">Intel Arc</span>
-                                <span class="tech-tag">FastAPI</span>
-                            </div>
-                        </div>
-                        <div class="project-links">
-                            <a href="https://github.com/Kabyik-Kayal/UnArxiv" class="btn" title="View Code">
-                                <i class="fab fa-github"></i>
-                                <span>Code</span>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="project-card">
-                        <div class="project-image-container">
-                            <img src="assets/projects/supa-voice-cloner.png" alt="Supa Voice Cloner"
-                                class="project-image">
-                        </div>
-                        <div class="project-header">
-                            <h3>Supa Voice Cloner</h3>
-                        </div>
-                        <div class="project-content">
-                            <p>An AI-powered voice cloning system that transforms text into speech with your own voice
-                                signature using deep learning.</p>
-                            <div class="project-tech-stack">
-                                <span class="tech-tag">HuggingFace</span>
-                                <span class="tech-tag">XTTS</span>
-                                <span class="tech-tag">Flask</span>
-                                <span class="tech-tag">Docker</span>
-                            </div>
-                        </div>
-                        <div class="project-links">
-                            <a href="https://github.com/Kabyik-Kayal/SUPA_VOICE_CLONER" class="btn" title="View Code">
-                                <i class="fab fa-github"></i>
-                                <span>Code</span>
-                            </a>
-                            <a href="https://huggingface.co/spaces/Kabyik/Supa-voice-cloner" class="btn"
-                                title="Live Demo">
-                                <i class="fas fa-external-link-alt"></i>
-                                <span>Demo</span>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="project-card">
-                        <div class="project-image-container">
-                            <img src="assets/projects/DevAtlas.png" alt="Dev Atlas" class="project-image">
-                        </div>
-                        <div class="project-header">
-                            <h3>Dev Atlas</h3>
-                        </div>
-                        <div class="project-content">
-                            <p>A graph-based map of the Kolkata developer community, answering natural language
-                                queries with ranked, cited results.</p>
-                            <div class="project-tech-stack">
-                                <span class="tech-tag">FastAPI</span>
-                                <span class="tech-tag">NetworkX</span>
-                                <span class="tech-tag">ChromaDB</span>
-                            </div>
-                        </div>
-                        <div class="project-links">
-                            <a href="https://github.com/24f2007601/Dev-Atlas-" class="btn" title="View Code">
-                                <i class="fab fa-github"></i>
-                                <span>Code</span>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="project-card">
-                        <div class="project-image-container">
-                            <img src="assets/projects/StrikeNegotiator.png" alt="Strike Negotiator"
-                                class="project-image">
-                        </div>
-                        <div class="project-header">
-                            <h3>Strike Negotiator</h3>
-                        </div>
-                        <div class="project-content">
-                            <p>Turns gig-worker voice grievances into cited, evidence-backed negotiation material
-                                through a four-stage AI pipeline.</p>
-                            <div class="project-tech-stack">
-                                <span class="tech-tag">FastAPI</span>
-                                <span class="tech-tag">Whisper</span>
-                                <span class="tech-tag">SQLAlchemy</span>
-                            </div>
-                        </div>
-                        <div class="project-links">
-                            <a href="https://github.com/Kabyik-Kayal/strike-negotiator" class="btn" title="View Code">
-                                <i class="fab fa-github"></i>
-                                <span>Code</span>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="project-card">
-                        <div class="project-image-container">
-                            <img src="assets/projects/LevelZero.png" alt="Level Zero" class="project-image">
-                        </div>
-                        <div class="project-header">
-                            <h3>Level Zero</h3>
-                        </div>
-                        <div class="project-content">
-                            <p>Gamifies real-life goals into an RPG with quests, habit streaks, and an AI-powered
-                                quest generator.</p>
-                            <div class="project-tech-stack">
-                                <span class="tech-tag">JavaScript</span>
-                                <span class="tech-tag">Gemini API</span>
-                            </div>
-                        </div>
-                        <div class="project-links">
-                            <a href="https://github.com/Kabyik-Kayal/LevelZero" class="btn" title="View Code">
-                                <i class="fab fa-github"></i>
-                                <span>Code</span>
-                            </a>
-                            <a href="https://levelzero.kabyik.in/" class="btn" title="Live Demo">
-                                <i class="fas fa-external-link-alt"></i>
-                                <span>Live</span>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="project-card">
-                        <div class="project-image-container">
-                            <img src="assets/projects/AINewsDashboard.png" alt="AI News Dashboard"
-                                class="project-image">
-                        </div>
-                        <div class="project-header">
-                            <h3>News Dashboard</h3>
-                        </div>
-                        <div class="project-content">
-                            <p>A nightly-rebuilt dashboard aggregating AI news from Hacker News, GitHub, arXiv, and
-                                RSS, fully automated via GitHub Actions.</p>
-                            <div class="project-tech-stack">
-                                <span class="tech-tag">Python</span>
-                                <span class="tech-tag">GitHub Actions</span>
-                                <span class="tech-tag">GitHub Pages</span>
-                            </div>
-                        </div>
-                        <div class="project-links">
-                            <a href="https://github.com/Kabyik-Kayal/ai-news-dashboard" class="btn" title="View Code">
-                                <i class="fab fa-github"></i>
-                                <span>Code</span>
-                            </a>
-                            <a href="https://news.kabyik.dev" class="btn" title="Live Demo">
-                                <i class="fas fa-external-link-alt"></i>
-                                <span>Live</span>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="project-card">
-                        <div class="project-image-container">
-                            <img src="assets/projects/SpanX.png" alt="SpanX" class="project-image">
-                        </div>
-                        <div class="project-header">
-                            <h3>SpanX</h3>
-                        </div>
-                        <div class="project-content">
-                            <p>Measures attention span through four cognitive psychology tasks, delivering a
-                                shareable percentile profile in minutes.</p>
-                            <div class="project-tech-stack">
-                                <span class="tech-tag">React</span>
-                                <span class="tech-tag">TypeScript</span>
-                                <span class="tech-tag">Tailwind</span>
-                            </div>
-                        </div>
-                        <div class="project-links">
-                            <a href="https://github.com/Kabyik-Kayal/SpanX" class="btn" title="View Code">
-                                <i class="fab fa-github"></i>
-                                <span>Code</span>
-                            </a>
-                            <a href="https://spanx.kabyik.in/" class="btn" title="Live Demo">
-                                <i class="fas fa-external-link-alt"></i>
-                                <span>Live</span>
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <button class="slider-btn next-btn" aria-label="Next Project"><i
-                        class="fas fa-chevron-right"></i></button>
-            </div>
-        </section>
+    <section id="projects">
+      <div class="card wide">
+        <div class="sheet">
+        <h2>Projects</h2>
+        <p class="where">At the water mill</p>
+        <ul class="grid">
+          <li class="work">
+            <img src="world/img/cogito.webp" alt="" loading="lazy">
+            <div><h3>Cogito</h3><p>A Self-Correcting Graph RAG that refuses to hallucinate by auditing responses against source documents.</p><ul class="tags"><li>LangGraph</li><li>ChromaDB</li><li>Llama.cpp</li></ul><p class="go"><a href="https://github.com/Kabyik-Kayal/Cogito" aria-label="Cogito code on GitHub">Code &#8599;</a></p></div>
+          </li>
+          <li class="work">
+            <img src="world/img/unarxiv.webp" alt="" loading="lazy">
+            <div><h3>UnArxiv</h3><p>Simplifies arXiv abstracts using knowledge distillation from Kimi K2 to a LoRA-finetuned Qwen 2.5 3B, running locally on XPU.</p><ul class="tags"><li>Qwen 2.5</li><li>LoRA</li><li>Intel Arc</li><li>FastAPI</li></ul><p class="go"><a href="https://github.com/Kabyik-Kayal/UnArxiv" aria-label="UnArxiv code on GitHub">Code &#8599;</a></p></div>
+          </li>
+          <li class="work">
+            <img src="world/img/devatlas.webp" alt="" loading="lazy">
+            <div><h3>Dev Atlas</h3><p>A graph-based map of the Kolkata developer community, answering natural language queries with ranked, cited results.</p><ul class="tags"><li>FastAPI</li><li>NetworkX</li><li>ChromaDB</li></ul><p class="go"><a href="https://github.com/24f2007601/Dev-Atlas-" aria-label="Dev Atlas code on GitHub">Code &#8599;</a></p></div>
+          </li>
+          <li class="work">
+            <img src="world/img/strike.webp" alt="" loading="lazy">
+            <div><h3>Strike Negotiator</h3><p>Turns gig-worker voice grievances into cited, evidence-backed negotiation material through a four-stage AI pipeline.</p><ul class="tags"><li>FastAPI</li><li>Whisper</li><li>SQLAlchemy</li></ul><p class="go"><a href="https://github.com/Kabyik-Kayal/strike-negotiator" aria-label="Strike Negotiator code on GitHub">Code &#8599;</a></p></div>
+          </li>
+          <li class="work">
+            <img src="world/img/levelzero.webp" alt="" loading="lazy">
+            <div><h3>Level Zero</h3><p>Gamifies real-life goals into an RPG with quests, habit streaks, and an AI-powered quest generator.</p><ul class="tags"><li>JavaScript</li><li>Gemini API</li></ul><p class="go"><a href="https://github.com/Kabyik-Kayal/LevelZero" aria-label="Level Zero code on GitHub">Code &#8599;</a><a href="https://levelzero.kabyik.in/" aria-label="Level Zero live site">Live &#8599;</a></p></div>
+          </li>
+          <li class="work">
+            <img src="world/img/news.webp" alt="" loading="lazy">
+            <div><h3>News Dashboard</h3><p>A nightly-rebuilt dashboard aggregating AI news from Hacker News, GitHub, arXiv, and RSS, fully automated via GitHub Actions.</p><ul class="tags"><li>Python</li><li>GitHub Actions</li><li>GitHub Pages</li></ul><p class="go"><a href="https://github.com/Kabyik-Kayal/ai-news-dashboard" aria-label="News Dashboard code on GitHub">Code &#8599;</a><a href="https://news.kabyik.in" aria-label="News Dashboard live site">Live &#8599;</a></p></div>
+          </li>
+          <li class="work">
+            <img src="world/img/spanx.webp" alt="" loading="lazy">
+            <div><h3>SpanX</h3><p>Measures attention span through four cognitive psychology tasks, delivering a shareable percentile profile in minutes.</p><ul class="tags"><li>React</li><li>TypeScript</li><li>Tailwind</li></ul><p class="go"><a href="https://github.com/Kabyik-Kayal/SpanX" aria-label="SpanX code on GitHub">Code &#8599;</a><a href="https://spanx.kabyik.in/" aria-label="SpanX live site">Live &#8599;</a></p></div>
+          </li>
+        </ul>
+        </div>
+      </div>
+    </section>
 
-        <!-- Blog Section -->
-        <section id="blogs" class="card-section">
-            <h2>My Blogs</h2>
-            <div class="blogs-container">
-                <div class="blog-content">
-                    <div class="blog-text">
-                        <h3>La Pausa</h3>
-                        <p>In the age of AI hype and fear-mongering, learn to master the football-inspired art of
-                            controlling the tempo, knowing when to pause so every other piece falls into place.</p>
-                        <div class="blog-meta">
-                            <span><i class="far fa-calendar"></i> Sep 01, 2026</span>
-                            <span><i class="far fa-clock"></i> 4 min read</span>
-                        </div>
-                        <div class="blog-tags">
-                            <span class="tech-tag">AI</span>
-                            <span class="tech-tag">Guidance</span>
-                            <span class="tech-tag">Technology News</span>
-                        </div>
-                    </div>
-                    <div class="blog-image-container">
-                        <img src="assets/blogs/La Pausa.png" alt="La Pausa Blog" class="blog-image">
-                        <a href="https://medium.com/write-a-catalyst/la-pausa-62ec37aebd99?sharedUserId=KabyikKayal"
-                            class="read-more-btn">
-                            <i class="fas fa-book-reader"></i>
-                            <span>Read Article</span>
-                        </a>
-                    </div>
-                </div>
-                <div class="blog-content">
-                    <div class="blog-text">
-                        <h3>Build Your Own Multi-Lingual Voice Cloner</h3>
-                        <p>Stop paying for voiceovers! A guide on building an AI-powered voice cloning system using
-                            Python and Coqui TTS, capable of cloning voices in just 6 seconds.</p>
-                        <div class="blog-meta">
-                            <span><i class="far fa-calendar"></i> Jan 14, 2026</span>
-                            <span><i class="far fa-clock"></i> 8 min read</span>
-                        </div>
-                        <div class="blog-tags">
-                            <span class="tech-tag">AI</span>
-                            <span class="tech-tag">XTTS</span>
-                            <span class="tech-tag">Voice Cloning</span>
-                        </div>
-                    </div>
-                    <div class="blog-image-container">
-                        <img src="assets/blogs/supa_voice_cloner_blog.png" alt="Voice Cloner Blog" class="blog-image">
-                        <a href="https://medium.com/@scientistk001/stop-paying-for-voiceover-build-your-own-multi-lingual-voice-cloner-7814514de874"
-                            class="read-more-btn">
-                            <i class="fas fa-book-reader"></i>
-                            <span>Read Article</span>
-                        </a>
-                    </div>
-                </div>
-                <div class="blog-content">
-                    <div class="blog-text">
-                        <h3>Understanding MLOps With a ZenML Project</h3>
-                        <p>A comprehensive guide to understand MLOps using ZenML, an open-source MLOps Framework, while
-                            creating a Production Grade MLOps Project. Learn while building and deploying.</p>
-                        <div class="blog-meta">
-                            <span><i class="far fa-calendar"></i> Jan 22, 2025</span>
-                            <span><i class="far fa-clock"></i> 13 min read</span>
-                        </div>
-                        <div class="blog-tags">
-                            <span class="tech-tag">MLOps</span>
-                            <span class="tech-tag">DataScience</span>
-                            <span class="tech-tag">ZenML</span>
-                        </div>
-                    </div>
-                    <div class="blog-image-container">
-                        <img src="assets/blogs/blog1.jpg" alt="MLOps Blog" class="blog-image">
-                        <a href="https://www.analyticsvidhya.com/blog/2025/01/mlops-with-zenml-project/"
-                            class="read-more-btn">
-                            <i class="fas fa-book-reader"></i>
-                            <span>Read Article</span>
-                        </a>
-                    </div>
-                </div>
-                <a href="blogs/blogs_page.html" class="view-all-btn">
-                    <i class="fas fa-book"></i>
-                    <span>View All</span>
-                </a>
-            </div>
-        </section>
+    <section id="games" class="right">
+      <div class="card">
+        <div class="sheet">
+        <h2>Games</h2>
+        <p class="where">At the travelling picture theatre</p>
+        <!-- every game is one list item: its cover, its name and where it is played. The theatre in the valley shows them by turns -->
+        <ul class="reel">
+          <li class="game">
+            <img src="assets/games/chai-tapri-tycoon.webp" alt="Chai Tapri Tycoon cover art" width="1280" height="720" loading="lazy">
+            <h3>Chai Tapri Tycoon</h3>
+            <p>Run a roadside chai stall, from a railway platform to a snowy hill town. Brew, serve, hire help and move on to a better corner. Free to play in the browser.</p>
+            <ul class="tags"><li>Management</li><li>TypeScript</li><li>Web</li></ul>
+            <a class="btn" href="https://playgama.com/game/chai-tapri-tycoon" aria-label="Play Chai Tapri Tycoon">Play</a>
+          </li>
+        </ul>
+        </div>
+      </div>
+    </section>
 
-        <!-- Skills Section -->
-        <section id="skills" class="card-section">
-            <h2>Skills</h2>
-            <div class="skills-container">
-                <div class="skills-row">
-                    <div class="skill-category">
-                        <h3><i class="fas fa-code"></i> Languages</h3>
-                        <div class="skills-grid">
-                            <div class="skill-card">
-                                <i class="fab fa-python"></i>
-                                <span>Python</span>
-                            </div>
-                            <div class="skill-card">
-                                <i class="fas fa-database"></i>
-                                <span>SQL</span>
-                            </div>
-                            <div class="skill-card">
-                                <i class="fab fa-golang"></i>
-                                <span>Go</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="skill-category">
-                        <h3><i class="fas fa-chart-line"></i> Data Visualization</h3>
-                        <div class="skills-grid dataviz-grid">
-                            <div class="skill-card">
-                                <div class="skill-icon" id="powerbi-icon">
-                                    <img src="assets/skills/power-bi.svg" alt="PowerBI" class="svg-icon">
-                                </div>
-                                <span>Power BI</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="tableau-icon">
-                                    <img src="assets/skills/tableau.svg" alt="Tableau" class="svg-icon">
-                                </div>
-                                <span>Tableau</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="matplotlib-icon">
-                                    <img src="assets/skills/Matplotlib.svg" alt="Matplotlib" class="svg-icon">
-                                </div>
-                                <span>Matplotlib</span>
-                            </div>
-                            <div class="skill-card">
-                                <i class="fas fa-chart-pie"></i>
-                                <span>Plotly</span>
-                            </div>
-                            <div class="skill-card">
-                                <i class="fas fa-file-excel"></i>
-                                <span>Excel</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="skills-row">
-                    <div class="skill-category">
-                        <h3>
-                            <div class="skill-icon" id="aiml-cat-icon"><img src="assets/skills/machine-learning.svg"
-                                    alt="AI/ML" class="svg-icon"></div> AI / ML
-                        </h3>
-                        <div class="skills-grid aiml-grid">
-                            <!-- Machine Learning -->
-                            <div class="skill-card">
-                                <div class="skill-icon" id="scikit-learn-icon">
-                                    <img src="assets/skills/scikit-learn.svg" alt="Scikit-learn" class="svg-icon">
-                                </div>
-                                <span>Scikit-Learn</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="mlflow-icon">
-                                    <img src="assets/skills/mlflow.svg" alt="MLFlow" class="svg-icon">
-                                </div>
-                                <span>MLFlow</span>
-                            </div>
-                            <!-- Deep Learning -->
-                            <div class="skill-card">
-                                <div class="skill-icon" id="pytorch-icon">
-                                    <img src="assets/skills/pytorch.svg" alt="PyTorch" class="svg-icon">
-                                </div>
-                                <span>PyTorch</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="tensorflow-icon">
-                                    <img src="assets/skills/tensorflow.svg" alt="TensorFlow" class="svg-icon">
-                                </div>
-                                <span>TensorFlow</span>
-                            </div>
-                            <!-- Generative AI -->
-                            <div class="skill-card">
-                                <i class="fas fa-link"></i>
-                                <span>LangChain</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="huggingface-icon">
-                                    <img src="assets/skills/huggingface.svg" alt="HuggingFace" class="svg-icon">
-                                </div>
-                                <span>HuggingFace</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="skill-category">
-                        <h3>
-                            <div class="skill-icon" id="mlops-cat-icon"><img src="assets/skills/mlops.svg" alt="MLOps"
-                                    class="svg-icon"></div> MLOps
-                        </h3>
-                        <div class="skills-grid mlops-grid">
-                            <div class="skill-card">
-                                <i class="fab fa-git-alt"></i>
-                                <span>Git</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="dvc-icon">
-                                    <img src="assets/skills/dvc.svg" alt="DVC" class="svg-icon">
-                                </div>
-                                <span>DVC</span>
-                            </div>
-                            <div class="skill-card">
-                                <i class="fab fa-docker"></i>
-                                <span>Docker</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="zenml-icon">
-                                    <img src="assets/skills/zenml.svg" alt="ZenML" class="svg-icon">
-                                </div>
-                                <span>ZenML</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="Jenkins-icon">
-                                    <img src="assets/skills/Jenkins.svg" alt="Jenkins" class="svg-icon">
-                                </div>
-                                <span>Jenkins</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="GCP-icon">
-                                    <img src="assets/skills/GCP.svg" alt="GCP" class="svg-icon">
-                                </div>
-                                <span>GCP</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="AWS-icon">
-                                    <img src="assets/skills/AWS.svg" alt="AWS" class="svg-icon">
-                                </div>
-                                <span>AWS</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="circleci-icon">
-                                    <img src="assets/skills/circleci.svg" alt="Circle CI" class="svg-icon">
-                                </div>
-                                <span>Circle CI</span>
-                            </div>
-                            <div class="skill-card">
-                                <div class="skill-icon" id="prometheus-icon">
-                                    <img src="assets/skills/Prometheus.svg" alt="Prometheus" class="svg-icon">
-                                </div>
-                                <span>Prometheus</span>
-                            </div>
-                            <div class="skill-card">
-                                <i class="fas fa-tachometer-alt"></i>
-                                <span>Grafana</span>
-                            </div>
-                            <div class="skill-card">
-                                <i class="fas fa-dharmachakra"></i>
-                                <span>Kubernetes</span>
-                            </div>
-                            <div class="skill-card">
-                                <i class="fas fa-rocket"></i>
-                                <span>FastAPI</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
+    <section id="blogs">
+      <div class="card">
+        <div class="head"><h2>Blogs</h2><p class="where">On the writing jetty</p></div>
+        <ul class="posts">
+          <li><img src="world/img/blog-pausa.webp" alt="" loading="lazy"><div><h3><a href="https://medium.com/write-a-catalyst/la-pausa-62ec37aebd99?sharedUserId=KabyikKayal">La Pausa</a></h3><small>Sep 01, 2026 · 4 min read</small><p>In the age of AI hype and fear-mongering, learn to master the football-inspired art of controlling the tempo.</p></div></li>
+          <li><img src="world/img/blog-voice.webp" alt="" loading="lazy"><div><h3><a href="https://medium.com/@scientistk001/stop-paying-for-voiceover-build-your-own-multi-lingual-voice-cloner-7814514de874">Build Your Own Multi-Lingual Voice Cloner</a></h3><small>Jan 14, 2026 · 8 min read</small><p>A guide to an AI-powered voice cloning system using Python and Coqui TTS.</p></div></li>
+          <li><img src="world/img/blog-mlops.webp" alt="" loading="lazy"><div><h3><a href="https://www.analyticsvidhya.com/blog/2025/01/mlops-with-zenml-project/">Understanding MLOps With a ZenML Project</a></h3><small>Jan 22, 2025 · 13 min read</small><p>MLOps with the open-source ZenML framework, learned by building a production-grade project.</p></div></li>
+        </ul>
+        <a class="btn light" href="blogs/blogs_page.html">View all</a>
+      </div>
+    </section>
 
-        <!-- Contact Section -->
-        <section id="contact" class="card-section">
-            <h2>Contact Me</h2>
-            <div class="contact-container">
-                <div class="social-links">
-                    <div class="social-row">
-                        <a href="https://www.linkedin.com/in/kabyik-kayal/" class="social-btn" title="LinkedIn">
-                            <i class="fab fa-linkedin"></i>
-                            <span>LinkedIn</span>
-                        </a>
-                        <a href="https://github.com/Kabyik-Kayal" class="social-btn" title="GitHub">
-                            <i class="fab fa-github"></i>
-                            <span>GitHub</span>
-                        </a>
-                    </div>
-                    <div class="social-row">
-                        <a href="https://x.com/Screwedmind_69" class="social-btn" title="Twitter">
-                            <i class="fab fa-twitter"></i>
-                            <span>Twitter</span>
-                        </a>
-                        <a href="https://www.kaggle.com/kabyik" class="social-btn" title="Kaggle">
-                            <i class="fab fa-kaggle"></i>
-                            <span>Kaggle</span>
-                        </a>
-                    </div>
-                    <div class="social-row">
-                        <a href="https://medium.com/@KabyikKayal" class="social-btn" title="Medium">
-                            <i class="fab fa-medium"></i>
-                            <span>Medium</span>
-                        </a>
-                        <a href="https://www.analyticsvidhya.com/blog/author/scientistk0019413803/" class="social-btn"
-                            id="av-btn" title="Analytics Vidhya Blog">
-                            <svg class="social-icon" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
-                                <path d="M12 2L2 22h4l6-12 6 12h4L12 2z" />
-                            </svg>
-                            <span>AnalyticsVidhya</span>
-                        </a>
-                    </div>
+    <section id="skills">
+      <div class="card kit">
+        <div class="head"><h2>Skills</h2><p class="where">Under the wind bells</p></div>
+        <h3>Languages</h3>
+        <ul><li><img src="assets/skills/python.svg" alt="" loading="lazy">Python</li><li><img src="assets/skills/sql.svg" alt="" loading="lazy">SQL</li><li><img src="assets/skills/go.svg" alt="" loading="lazy">Go</li></ul>
+        <h3>AI / ML</h3>
+        <ul><li><img src="assets/skills/pytorch.svg" alt="" loading="lazy">PyTorch</li><li><img src="assets/skills/tensorflow.svg" alt="" loading="lazy">TensorFlow</li><li><img src="assets/skills/scikit-learn.svg" alt="" loading="lazy">Scikit-Learn</li><li><img src="assets/skills/huggingface.svg" alt="" loading="lazy">HuggingFace</li><li><img src="assets/skills/langchain.svg" alt="" loading="lazy">LangChain</li><li><img src="assets/skills/mlflow.svg" alt="" loading="lazy">MLFlow</li></ul>
+        <h3>MLOps</h3>
+        <ul><li><img src="assets/skills/git.svg" alt="" loading="lazy">Git</li><li><img src="assets/skills/docker.svg" alt="" loading="lazy">Docker</li><li><img src="assets/skills/kubernetes.svg" alt="" loading="lazy">Kubernetes</li><li><img src="assets/skills/fastapi.svg" alt="" loading="lazy">FastAPI</li><li><img src="assets/skills/dvc.svg" alt="" loading="lazy">DVC</li><li><img src="assets/skills/zenml.svg" alt="" loading="lazy">ZenML</li><li><img src="assets/skills/Jenkins.svg" alt="" loading="lazy">Jenkins</li><li><img src="assets/skills/circleci.svg" alt="" loading="lazy">Circle CI</li><li><img src="assets/skills/AWS.svg" alt="" loading="lazy">AWS</li><li><img src="assets/skills/GCP.svg" alt="" loading="lazy">GCP</li><li><img src="assets/skills/Prometheus.svg" alt="" loading="lazy">Prometheus</li><li><img src="assets/skills/grafana.svg" alt="" loading="lazy">Grafana</li></ul>
+        <h3>Data visualization</h3>
+        <ul><li><img src="assets/skills/power-bi.svg" alt="" loading="lazy">Power BI</li><li><img src="assets/skills/tableau.svg" alt="" loading="lazy">Tableau</li><li><img src="assets/skills/Matplotlib.svg" alt="" loading="lazy">Matplotlib</li><li><img src="assets/skills/plotly.svg" alt="" loading="lazy">Plotly</li><li><img src="assets/skills/excel.svg" alt="" loading="lazy">Excel</li></ul>
+      </div>
+    </section>
+
+    <section id="contact" class="right">
+      <div class="card">
+        <div class="head"><h2>Contact me</h2><p class="where">At the end of the path</p></div>
+        <ul class="socials"><li><a href="https://www.linkedin.com/in/kabyik-kayal/">LinkedIn</a></li><li><a href="https://github.com/Kabyik-Kayal">GitHub</a></li><li><a href="https://x.com/Screwedmind_69">X</a></li><li><a href="https://www.kaggle.com/kabyik">Kaggle</a></li><li><a href="https://medium.com/@KabyikKayal">Medium</a></li><li><a href="https://www.analyticsvidhya.com/blog/author/scientistk0019413803/">Analytics Vidhya</a></li></ul>
                     <p class="contact-email" aria-hidden="true" style="display: none; visibility: hidden; height: 0; overflow: hidden; margin: 0; padding: 0;">
                         Email: <!--email_off-->24f2007470@ds.study.iitm.ac.in<!--/email_off-->
                     </p>
-                    <div class="contact-form-container glass-form">
-                        <h3><i class="fas fa-envelope"> Send me a Mail</i></h3>
-                        <form id="contact-form" class="contact-form" action="https://api.web3forms.com/submit"
-                            method="POST">
-                            <!-- Web3Forms access key -->
-                            <input type="hidden" name="access_key" value="737fbc30-869e-4292-96ee-473a65130833">
-
-                            <!-- Honeypot Spam Protection -->
-                            <input type="checkbox" name="botcheck" class="hidden" style="display: none;">
-
-                            <div class="form-group">
-                                <label for="name">Name</label>
-                                <input type="text" id="name" name="name" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="email">Email</label>
-                                <input type="email" id="email" name="email" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="subject">Subject</label>
-                                <input type="text" id="subject" name="subject" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="message">Message</label>
-                                <textarea id="message" name="message" rows="5" required></textarea>
-                            </div>
-                            <button type="submit" class="submit-btn">
-                                <i class="fas fa-paper-plane"></i> Send Message
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- Footer -->
-    <footer>
-        <canvas id="footer-waves" class="waves-canvas"></canvas>
-        <div class="footer-content">
-            <p class="footer-text">NO RIGHTS RESERVED. COPYLEFT <span id="year"></span> KABYIK.</p>
-            <p class="footer-text sarcasm">(Steal this site, I dare you)</p>
+        <div class="sheet">
+        <form id="contact-form" action="https://api.web3forms.com/submit" method="POST">
+          <input type="hidden" name="access_key" value="737fbc30-869e-4292-96ee-473a65130833">
+          <input type="checkbox" name="botcheck" style="display:none" tabindex="-1" aria-hidden="true">
+          <p class="greet">Dear Kabyik,</p>
+          <input type="hidden" name="subject" value="A letter from the valley">
+          <label><span class="unseen">Message</span><textarea name="message" rows="4" placeholder="Your message&hellip;" required></textarea></label>
+          <label class="fill"><span>From</span><input type="text" name="name" autocomplete="name" placeholder="your name" required></label>
+          <label class="fill"><span>Write back at</span><input type="email" name="email" autocomplete="email" placeholder="your email" required></label>
+          <div class="post"><button class="seal" type="submit" aria-label="Post the letter" title="Post the letter"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#b83a28" stroke="#7c1f16" stroke-width="2" d="M24 3c5 0 7 3 11 5s8 4 8 9-1 5 1 9-1 9-5 12-5 6-11 7-7-2-12-2-8-4-10-8 0-7-1-12 2-9 6-12 8-8 13-8Z"/><g fill="none" stroke="#ffe9c9" stroke-width="2.4" stroke-linejoin="round"><path d="M13 17h22v15H13z"/><path d="m13 18 11 8 11-8"/></g></svg></button></div>
+          <p class="sent" role="status"></p>
+        </form>
+        <footer>
+          <p>NO RIGHTS RESERVED. COPYLEFT <span id="year">2027</span> KABYIK.</p>
+          <p>(Steal this site, I dare you)</p>
+        </footer>
         </div>
-    </footer>
+      </div>
+    </section>
+  </main>
 
-    <!-- Toast Notification -->
-    <div class="toast-notification" id="toast-notification">
-        <i class="fas fa-check-circle"></i>
-        <span>Message sent successfully!</span>
-    </div>
-
-    <script>
-        document.getElementById('contact-form').addEventListener('submit', function (event) {
-            event.preventDefault();
-            var form = event.target;
-            var formData = new FormData(form);
-            var xhr = new XMLHttpRequest();
-            xhr.open('POST', form.action, true);
-            xhr.setRequestHeader('Accept', 'application/json');
-            xhr.onreadystatechange = function () {
-                if (xhr.readyState === XMLHttpRequest.DONE) {
-                    if (xhr.status === 200) {
-                        form.reset();
-                        showToastNotification();
-                    } else {
-                        console.error('Form submission failed:', xhr.responseText);
-                    }
-                }
-            };
-            xhr.send(formData);
-        });
-
-        function showToastNotification() {
-            var toast = document.getElementById('toast-notification');
-            toast.classList.add('show');
-            setTimeout(function () {
-                toast.classList.remove('show');
-            }, 3000);
-        }
-    </script>
-    <script src="js/footerWaves.js"></script>
+  <script type="module" src="world/src/main.js" onerror="valleyFailed()"></script>
 </body>
 
 </html>
