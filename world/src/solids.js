@@ -15,7 +15,7 @@ export function solids() {
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Matrix4(), one = new THREE.Matrix4();
   /* the surface of a shape, walked over in steps smaller than a box */
   function shape(mesh) {
-    const g = mesh.geometry, p = g.attributes.position, n = g.index ? g.index.count : p.count, of = (i) => (g.index ? g.index.getX(i) : i);
+    const g = mesh.geometry, p = g.attributes.position, index = g.index?.array, n = index ? index.length : p.count, of = (i) => (index ? index[i] : i);
     for (let s = 0; s < (mesh.isInstancedMesh ? mesh.count : 1); s++) {
       m.copy(mesh.matrixWorld);
       if (mesh.isInstancedMesh) { mesh.getMatrixAt(s, one); m.multiply(one); }
