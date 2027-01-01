@@ -1,5 +1,6 @@
 """Builds the hand-shaped assets (bridge, cottage, rocks, trees, lantern, fence), bakes soft occlusion into their
-vertex colours with Cycles on the CPU, and exports world.glb + anchors.json. Run: blender -b --factory-startup -P build.py"""
+vertex colours with Cycles on the CPU, and exports world.glb + anchors.json. Run: blender -b --factory-startup -P build.py
+then node pack.mjs, which halves the size of world.glb."""
 import bpy, bmesh, json, math, os, random, sys
 from mathutils import Vector, Matrix, noise
 
