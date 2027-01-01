@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { U, SUN, SKY_BOX, material } from './shared.js';
+import { U, SUN, SKY_BOX, material, cut } from './shared.js';
 import { ground, sky, woodland } from './land.js';
 import { massif, forestRidge } from './mountains.js';
 import { clouds, skyName } from './clouds.js';
@@ -38,6 +38,11 @@ try {
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.info.autoReset = false;
 const gl = renderer.getContext();
+/* a value told once for a whole triangle: the same in all three corners here, so the one that costs the card nothing extra is taken */
+const first = gl.getExtension('WEBGL_provoking_vertex');
+first?.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);
+cut.ready = !!first && !!renderer.extensions.get('WEBGL_clip_cull_distance');
+const CUT = 0x3000;   /* CLIP_DISTANCE0 */
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, 1, 0.3, 1500);
@@ -300,12 +305,14 @@ function draw(t) {
   /* the reflection is taken every other time; the water knows where it was taken from, so it still lies in place */
   if ((still || missed || (turns++ & 1) === 0) && !(missed = !reflect())) {
     U.uClipY.value = -0.03;
+    if (cut.ready) gl.enable(CUT);
     renderer.setRenderTarget(mirrorTarget);
     focus(mirrorCam, true);
     const away = mirrored.filter((m) => m.thing.visible && camera.position.distanceTo(m.ball.center) - m.ball.radius > 24);
     for (const m of away) m.thing.visible = false;
     renderer.render(scene, mirrorCam);
     for (const m of away) m.thing.visible = true;
+    if (cut.ready) gl.disable(CUT);
   }
   focus(camera, false);
   U.uClipY.value = -1e4;

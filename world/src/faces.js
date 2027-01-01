@@ -63,9 +63,10 @@ const DAMP = `
     float d = smoothstep(.16,.0, min(e.x,e.y) - (n-.45)*.17); return max(d, smoothstep(foot, 0., uv.y - (n-.45)*.16)); }
   float tide(float d){ return smoothstep(.02,.16,d)*smoothstep(.42,.16,d); }
   vec3 soak(vec3 c, float d){ c = mix(c, c*vec3(.74,.80,.86), d*.85); return c*(1. - tide(d)*.13); }`;
+/* (it still asks for every dot whether it is under water, spelled so that shared.js leaves it in: the film's light depends on it) */
 export const drifting = (skin, poster, own) => material(VERT,
   `uniform float uClipY, uTime, uAfloat, uPhase, uWarm; uniform vec3 uSun; uniform sampler2D uSkin, uPoster; in vec3 vW; in vec3 vN; in vec2 vUv; out vec4 o; ${DAMP}
-  void main(){ if(vW.y < uClipY) discard;
+  void main(){ if(vW.y<uClipY) discard;
     vec3 N = normalize(vN), V = normalize(cameraPosition-vW); if(dot(N,V) < 0.) N = -N;
     vec3 c = mix(texture(uSkin, vUv).rgb, texture(uPoster, vUv).rgb, smoothstep(.35,.75,uAfloat));
     float d = damp(vUv, .10 + .10*uAfloat);

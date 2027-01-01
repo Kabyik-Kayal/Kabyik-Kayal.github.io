@@ -225,7 +225,17 @@ vec3 haze(vec3 c, vec3 w){
   return mix(c, air, f*.90);
 }`;
 
+/* In the water's reflection all that lies under the surface is left out. Where the card can cut that away by itself the
+   shaders need not ask for every dot, and in the picture itself it can then pass over what is hidden before painting it. */
+export const cut = { ready: false };   /* main.js looks whether it can */
+const ASKS = 'if(vW.y < uClipY) discard;';
 export function material(vertexShader, fragmentShader, uniforms = {}, extra = {}) {
+  if (cut.ready) {   /* every shader has to answer, also those of things that are never under water */
+    const asks = fragmentShader.includes(ASKS);
+    fragmentShader = fragmentShader.replace(ASKS, '');
+    vertexShader = `${asks ? 'uniform float uClipY;\n' : ''}${vertexShader.replace(/\}\s*$/, ` gl_ClipDistance[0] = ${asks ? 'vW.y - uClipY' : '1.'}; }`)}`;
+    extra = { ...extra, extensions: { clipCullDistance: true } };
+  }
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader, fragmentShader, ...extra });
 }
 
