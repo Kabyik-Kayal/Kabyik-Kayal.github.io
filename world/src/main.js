@@ -23,6 +23,7 @@ const root = document.documentElement, valley = window.valley;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MAX_PIXELS = small ? 1280 * 720 : 1924 * 1084, DETAIL = small ? 0.6 : 1;
 let scale = 1;   /* lowered if this device cannot keep up */
+const least = small ? 0.64 : 0.8;
 const query = new URLSearchParams(location.search);
 const still = query.has('still');
 
@@ -552,7 +553,7 @@ async function start() {
   valley.listeners.push(() => (dirty = true));
   valley.poke = () => (dirty = true);
   progress = valley.stop;
-  let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, speed = 0, slow = 0, late = false, flown = null;
+  let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, speed = 0, slow = 0, late = false, flown = null, even = false, work = 4;   /* even: a phone that cannot walk at 60 a second keeps an even 30 */
   const beats = [];
   const clock = gpuClock();
   const loop = (now) => {
@@ -580,9 +581,9 @@ async function start() {
     }
     const walking = trip || arrive > 0 || air.force > 0.15 || Math.abs(valley.stop - progress) > 0.003 || Math.abs(speed) > 0.01;
     if (walking !== clock.walking) { clock.walking = walking; if (walking) clock.stride = Math.min(clock.stride, 11); }
-    const gap = (walking ? clock.stride < 13 : clock.cost < 5.5) ? 1000 / 60 : 1000 / 30;
+    const gap = (walking ? clock.stride < 13 && !even : clock.cost < 5.5) ? 1000 / 60 : 1000 / 30;
     if (++ticks < Math.round(gap / beat)) return;
-    if (flown && gl.clientWaitSync(flown, 0, 0) === gl.TIMEOUT_EXPIRED) { late = window.drawn > 90 && gap > 20; return; }   /* still busy with the last one */
+    if (flown && gl.clientWaitSync(flown, 0, 0) === gl.TIMEOUT_EXPIRED) { late = window.drawn > 90 && (small || gap > 20); return; }   /* still busy with the last one */
     if (calm.matches) {
       /* reduced motion: hold still, and repaint only when the reader has moved */
       if (!dirty) return;
@@ -608,16 +609,19 @@ async function start() {
     ticks = 0;
     last = now;
     if (flown) gl.deleteSync(flown);
+    const begun = performance.now();
     clock.begin();
     draw(calm.matches ? 6 : now / 1000);
     clock.end();
+    work += (performance.now() - begun - work) * 0.05;
     flown = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     window.drawn = (window.drawn || 0) + 1;
     window.valleyAt = progress;
     slow = Math.max(0, slow + (late ? 1 : -0.5));   /* counted once a picture, so one long pause is not taken for a slow card */
     late = false;
+    if (small && !even && gap < 20 && (slow > 12 || (work > 12 && window.drawn > 90))) { even = true; slow = 0; }
     /* a softer picture only for a card that cannot keep up 30 a second */
-    if ((slow > 30 || clock.cost > 30) && scale > 0.8) { scale = Math.max(0.8, scale * 0.9); slow = 0; clock.cost = 8; resize(); }
+    if ((slow > 30 || clock.cost > 30) && scale > least) { scale = Math.max(least, scale * 0.9); slow = 0; clock.cost = 8; resize(); }
   };
   /* the first pictures build the shaders, out of sight; then the painting comes alive and you walk in */
   arrive = calm.matches || valley.stop > 0.3 ? 0 : 1;
