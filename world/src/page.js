@@ -258,7 +258,8 @@
       say('Sending…');
       try {
         const res = await fetch(form.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form) });
-        if (!res.ok) throw new Error(res.status);
+        const answer = await res.json().catch(() => null);
+        if (!res.ok || answer?.success === false) throw new Error(answer?.message || res.status);
         form.reset();
         say('Message sent successfully!');
         document.dispatchEvent(new Event('valley:sent'));
