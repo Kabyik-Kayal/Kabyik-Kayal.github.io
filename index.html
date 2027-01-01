@@ -42,6 +42,8 @@
     <!-- what the valley is made of is sent for at once, not first when its scripts have been read; plain readers do without -->
     <script>{
       const phone = window.phone = matchMedia('(max-width: 800px), (pointer: coarse)').matches, size = phone ? '-small' : '';   /* phones get a lighter valley */
+      /* an iPhone would zoom in on every field that is tapped; two fingers still zoom */
+      if (phone && /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent)) document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
       let view; try { view = localStorage.getItem('view'); } catch { /* private browsing */ }
       if (view !== 'plain' && !new URLSearchParams(location.search).has('plain')) {
         const draco = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/';
