@@ -2,11 +2,44 @@
 import * as THREE from 'three';
 import { material, streamX, streamHalf, NOISE_GLSL, STREAM_GLSL, LIGHT_GLSL } from './shared.js';
 
+/* how far the sheet of water reaches to either side of the stream's middle */
+const reach = (z) => streamHalf(z) + 1.4 + 1.4 * Math.exp(-(((z + 12.7) / 3) ** 2));   /* wider by the mill, for its pool */
+const FROM = 40, LONG = 190;
+
+/* The part of the reflection the water can show, or null where no water is in sight: [left, right, foot, top], each from
+   -1 to 1. seen: from valley to screen; mirror: from valley to reflection; rings: the size of the largest ring on the water. */
+const STEPS = 80, shore = Array.from({ length: STEPS + 1 }, (_, i) => { const z = FROM - (LONG * i) / STEPS, r = reach(z) + 0.4; return [streamX(z) - r, streamX(z) + r, z]; });
+const box = [0, 0, 0, 0];
+function bounds(e, a, b) {   /* of one stretch of water, cut off where it runs behind the viewer */
+  box[0] = box[2] = Infinity; box[1] = box[3] = -Infinity;
+  const at = [[a[0], a[2]], [a[1], a[2]], [b[1], b[2]], [b[0], b[2]]].map(([x, z]) => [e[0] * x + e[8] * z + e[12], e[1] * x + e[9] * z + e[13], e[3] * x + e[11] * z + e[15]]), near = 0.3;
+  const put = (x, y, w) => { box[0] = Math.min(box[0], x / w); box[1] = Math.max(box[1], x / w); box[2] = Math.min(box[2], y / w); box[3] = Math.max(box[3], y / w); };
+  for (let i = 0; i < 4; i++) {
+    const p = at[i], q = at[(i + 1) % 4];
+    if (p[2] > near) put(...p);
+    if (p[2] > near !== q[2] > near) { const k = (near - p[2]) / (q[2] - p[2]); put(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, near); }
+  }
+  return box;
+}
+export function shown(seen, mirror, rings) {
+  const out = [Infinity, -Infinity, Infinity, -Infinity], EDGE = 1.2;   /* a little past the screen: it is used for the next picture too */
+  for (let i = 0; i < STEPS; i++) {
+    const s = bounds(seen, shore[i], shore[i + 1]);
+    if (!(s[0] < EDGE && s[1] > -EDGE && s[2] < EDGE && s[3] > -EDGE)) continue;
+    const m = bounds(mirror, shore[i], shore[i + 1]);
+    for (const k of [0, 2]) { out[k] = Math.min(out[k], m[k]); out[k + 1] = Math.max(out[k + 1], m[k + 1]); }
+  }
+  if (out[0] > out[1]) return null;
+  /* as far as the steepest ripple can bend what is seen in it */
+  const wide = 0.24 + 0.34 * rings, high = 0.72 + 0.9 * rings;
+  return [out[0] - wide, out[1] + wide, out[2] - high, out[3] + high];
+}
+
 export function water(foam, reflection, mirrorMatrix) {
   const NX = 40, NZ = 320, pos = [], idx = [];
   for (let j = 0; j <= NZ; j++) {
-    const z = 40 - (190 * j) / NZ;
-    for (let i = 0; i <= NX; i++) pos.push(streamX(z) + ((i / NX) * 2 - 1) * (streamHalf(z) + 1.4 + 1.4 * Math.exp(-(((z + 12.7) / 3) ** 2))), 0, z);   /* wider by the mill, for its pool */
+    const z = FROM - (LONG * j) / NZ;
+    for (let i = 0; i <= NX; i++) pos.push(streamX(z) + ((i / NX) * 2 - 1) * reach(z), 0, z);
   }
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const a = j * (NX + 1) + i, b = a + NX + 1;

@@ -12,7 +12,7 @@ import { props } from './props.js';
 import { grass, tufts, flowers, petals } from './life.js';
 import { butterflies } from './butterflies.js';
 import { STOPS, homes } from './stops.js';
-import { water } from './water.js';
+import { water, shown } from './water.js';
 import { breeze } from './breeze.js';
 import { solids } from './solids.js';
 import { story } from './story.js';
@@ -51,7 +51,7 @@ const SHADOW = small ? 2048 : 4096;
 const shadowTarget = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: new THREE.DepthTexture(SHADOW, SHADOW) });
 const mirrorTarget = new THREE.WebGLRenderTarget(4, 4);
 const sceneTarget = new THREE.WebGLRenderTarget(4, 4, { samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
-const mirrorM = new THREE.Matrix4();
+const mirrorM = new THREE.Matrix4(), seenM = new THREE.Matrix4(), crop = new THREE.Matrix4();
 const mirrorCam = camera.clone();
 mirrorCam.layers.set(0);
 mirrorCam.layers.enable(2);
@@ -269,7 +269,24 @@ function resize() {
 }
 
 /* built things and near trees, with the room each takes up: those far off are too small in the water to be worth drawing twice */
-let mirrored = [], turns = 0;
+let mirrored = [], turns = 0, missed = false;
+
+/* the stream as it lies in the reflection just set up, drawn no wider than it can be seen; false where there is none in sight */
+function reflect() {
+  let rings = 0;
+  for (const r of U.uRings.value) if (U.uTime.value - r.z < 3.3) rings = Math.max(rings, r.w);
+  const part = shown(seenM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, mirrorM.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse).elements, rings);
+  mirrorM.premultiply(HALF);
+  if (!part) return false;
+  const W = mirrorTarget.width, H = mirrorTarget.height, clamp = (v, hi) => Math.min(hi, Math.max(0, v));
+  const x0 = clamp(Math.floor((part[0] / 2 + 0.5) * W) - 2, W - 4), x1 = clamp(Math.ceil((part[1] / 2 + 0.5) * W) + 2, W), y0 = clamp(Math.floor((part[2] / 2 + 0.5) * H) - 2, H - 4), y1 = clamp(Math.ceil((part[3] / 2 + 0.5) * H) + 2, H);
+  const w = Math.max(4, x1 - x0), h = Math.max(4, y1 - y0);
+  mirrorTarget.viewport.set(x0, y0, w, h);
+  mirrorTarget.scissor.set(x0, y0, w, h);
+  mirrorTarget.scissorTest = true;
+  mirrorCam.projectionMatrix.premultiply(crop.set(W / w, 0, 0, (W - 2 * x0) / w - 1, 0, H / h, 0, (H - 2 * y0) / h - 1, 0, 0, 1, 0, 0, 0, 0, 1));
+  return true;
+}
 
 function draw(t) {
   renderer.info.reset();
@@ -281,8 +298,7 @@ function draw(t) {
   things?.update(progress, t, camera, canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
   tale?.update(progress, t, camera, calm.matches);
   /* the reflection is taken every other time; the water knows where it was taken from, so it still lies in place */
-  if (still || (turns++ & 1) === 0) {
-    mirrorM.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse);
+  if ((still || missed || (turns++ & 1) === 0) && !(missed = !reflect())) {
     U.uClipY.value = -0.03;
     renderer.setRenderTarget(mirrorTarget);
     focus(mirrorCam, true);
@@ -343,6 +359,7 @@ function finished() {
 }
 
 let caster = null;
+const HALF = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 function castShadows() {
   const r = SKY_BOX.half, cam = new THREE.OrthographicCamera(-r, r, r, -r, 1, 170);
   const centre = new THREE.Vector3(SKY_BOX.x, 0, SKY_BOX.z);
@@ -363,7 +380,7 @@ function castShadows() {
   renderer.render(scene, cam);
   renderer.setRenderTarget(null);
   scene.overrideMaterial = null;
-  U.uShadowM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  U.uShadowM.value.copy(HALF).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
   U.uShadow.value = shadowTarget.depthTexture;
 }
 
