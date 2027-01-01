@@ -37,6 +37,7 @@ try {
 }
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.info.autoReset = false;
+renderer.debug.checkShaderErrors = still;   /* asking after each shader makes the page wait for it */
 const gl = renderer.getContext();
 /* a value told once for a whole triangle: the same in all three corners here, so the one that costs the card nothing extra is taken */
 const first = gl.getExtension('WEBGL_provoking_vertex');
@@ -396,42 +397,59 @@ const rest = async (ms = 40) => { await finished(); await new Promise((r) => set
 /* the washes on the opening page follow what has come */
 const arrived = (part) => valley.arrived?.(part);
 
+/* hands the card's driver the shaders of all that stands so far, to build off to the side */
+function compile() {
+  const hidden = [];
+  scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  renderer.setRenderTarget(sceneTarget);
+  renderer.compile(scene, camera);
+  for (const o of hidden) o.visible = false;
+  renderer.setRenderTarget(null);
+}
+
 async function start() {
-  const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
-  const [gltf, anchors, fox] = await Promise.all([
-    new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL('../assets/world.glb', import.meta.url).href, (e) => arrived(0.2 * Math.min(1, e.loaded / (e.total || 7e6)))),
+  const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/').preload();
+  const coming = Promise.all([
+    new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL('../assets/world.glb', import.meta.url).href, (e) => arrived(0.2 * Math.min(1, e.loaded / (e.total || 3.6e6)))),
     fetch(new URL('../assets/anchors.json', import.meta.url)).then((r) => r.json()),
     fetch(new URL('../assets/fox.bin', import.meta.url)).then((r) => r.arrayBuffer()),
   ]);
-  gltf.fox = fox;
-  draco.dispose();
+  coming.catch(() => {});   /* heard of below, where it is waited for */
+  /* the land needs nothing of what is still on its way, so it is laid out meanwhile */
+  for (const [mat, to] of [[shadeMat, sceneTarget], [softMat, sceneTarget], [brightMat, sceneTarget], [blurMat, sceneTarget], [inkMat, sceneTarget], [lastMat, null]]) { quad.material = mat; renderer.setRenderTarget(to); renderer.compile(post, postCam); }
   gouache(renderer);
-  const built = props(gltf, anchors, DETAIL);
-  add(built.group, 0);
-  grid = solids();
   const woods = woodland();
-  grid.lay(built.group, (o) => o.userData.flat);
-  grid.crowns(built.clumps, woods);
   add(ground(), 2).renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
   add(sky(), 2).renderOrder = 5;
-  arrived(0.3);
   await rest();
   add(await massif(), 2);
-  arrived(0.4);
   await rest();
   add(forestRidge(), 2);
   add(farTrees(woods), 2);
   add(await clouds(renderer, rest), 2);
-  arrived(0.5);
+  await rest();
+  add(grass(DETAIL), 1);
+  await rest();
+  add(tufts(DETAIL), 1);
+  compile();
+
+  const [gltf, anchors, fox] = await coming;
+  gltf.fox = fox;
+  draco.dispose();
+  const built = props(gltf, anchors, DETAIL);
+  add(built.group, 0);
+  grid = solids();
+  grid.lay(built.group, (o) => o.userData.flat);
+  grid.crowns(built.clumps, woods);
+  arrived(0.4);
   await rest();
   add(water(built.foam, mirrorTarget.texture, mirrorM), 1).renderOrder = 4;
-  add(grass(DETAIL), 1);
-  add(tufts(DETAIL), 1);
   add(flowers(DETAIL, built.potted), 1);
   add(petals(built.clumps, grid), 1);
   add(butterflies(homes(), grid), 1);
   air = breeze();
   add(air.group, 1);
+  compile();
   arrived(0.6);
   await rest();
   /* the boards are painted with the page's lettering, so wait for it (but not for ever) */
@@ -453,14 +471,8 @@ async function start() {
     const own = thing.children[0]?.boundingSphere, ball = own ? own.clone() : new THREE.Box3().setFromObject(thing).getBoundingSphere(new THREE.Sphere());   /* a tree's leaves already know theirs */
     return { thing, ball };
   });
-  /* the card's driver builds all the shaders at once, off to the side, so that the opening page never stops for them */
-  const hidden = [];
-  scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-  renderer.setRenderTarget(sceneTarget);
-  renderer.compile(scene, camera);
-  for (const o of hidden) o.visible = false;
-  for (const [mat, to] of [[shadeMat, sceneTarget], [softMat, sceneTarget], [brightMat, sceneTarget], [blurMat, sceneTarget], [inkMat, sceneTarget], [lastMat, null]]) { quad.material = mat; renderer.setRenderTarget(to); renderer.compile(post, postCam); }
-  renderer.setRenderTarget(null);
+  /* the opening page never stops for the shaders: the last of them are waited for here */
+  compile();
   const begun = performance.now();
   for (let all = 0, left = 1; left && performance.now() - begun < 20000;) {
     left = renderer.info.programs.filter((p) => !p.isReady()).length;
