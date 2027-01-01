@@ -313,23 +313,35 @@ export function farTrees(trees) {
     if (!list.length) return;
     const mesh = new THREE.InstancedMesh(geo, matl, list.length);
     list.forEach((t, i) => { place(t); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
-    mesh.frustumCulled = false;
+    mesh.computeBoundingSphere();
+    mesh.boundingSphere.radius += 1;   /* and room to sway */
     group.add(mesh);
-    return mesh;
+  };
+  /* wood by wood, so that those out of sight cost nothing */
+  const woods = (list, size) => {
+    const cells = new Map();
+    list.forEach((t, i) => { const key = `${Math.floor(t.x / size)},${Math.floor(t.z / size)}`; (cells.get(key) || cells.set(key, []).get(key)).push(i); });
+    return [...cells.values()];
   };
   for (const detail of [0, 1, 2]) {
     for (const pine of [false, true]) {
       const list = trees.filter((t) => t.pine === pine && t.detail === detail);
       const geo = pine ? fir(11 + detail, [6, 9, 12][detail], [9, 15, 21][detail]) : farCrown(13 + detail, [130, 900, 2700][detail], [0.17, 0.085, 0.056][detail]);
       if (!detail && !pine) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.06, p.getY(i) * 1.06, p.getZ(i) * 1.06); }
-      const inst = new Float32Array(list.length * 4);
-      list.forEach((t, i) => inst.set([R() * 2 - 1, 0, 0, KIND[t.kind]], i * 4));
-      geo.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4));
-      add(geo, list, (t) => {
-        o.position.set(t.x, t.y + t.s * (pine ? 1.55 : 1.15), t.z);
-        o.scale.set(t.s * (pine ? 0.9 : 1), t.s * (pine ? 1.8 : 0.95), t.s * (pine ? 0.9 : 1));
-        o.rotation.set(0, R() * 6.3, 0);
-      }, mat);
+      const tint = list.map(() => R() * 2 - 1), turn = list.map(() => R() * 6.3);
+      for (const part of woods(list, detail ? 32 : 65)) {
+        const own = new THREE.BufferGeometry(), inst = new Float32Array(part.length * 4);
+        for (const name of Object.keys(geo.attributes)) own.setAttribute(name, geo.attributes[name]);
+        own.setIndex(geo.index);
+        part.forEach((i, k) => inst.set([tint[i], 0, 0, KIND[list[i].kind]], k * 4));
+        own.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4));
+        add(own, part, (i) => {
+          const t = list[i];
+          o.position.set(t.x, t.y + t.s * (pine ? 1.55 : 1.15), t.z);
+          o.scale.set(t.s * (pine ? 0.9 : 1), t.s * (pine ? 1.8 : 0.95), t.s * (pine ? 0.9 : 1));
+          o.rotation.set(0, turn[i], 0);
+        }, mat);
+      }
     }
   }
   const trunk = new THREE.CylinderGeometry(0.07, 0.13, 1, 6);
