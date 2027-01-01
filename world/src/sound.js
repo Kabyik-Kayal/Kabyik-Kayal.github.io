@@ -6,7 +6,9 @@ const any = (a, b) => a + Math.random() * (b - a);
 
 /* read as a page, the valley is out of earshot */
 const page = document.documentElement.classList;
-new MutationObserver(() => { if (audio && page.contains('plain') !== (audio.state === 'suspended')) page.contains('plain') ? audio.suspend() : touched && audio.resume(); }).observe(document.documentElement, { attributeFilter: ['class'] });
+const heed = () => { const away = page.contains('plain') || document.hidden; if (audio && away !== (audio.state === 'suspended')) away ? audio.suspend() : touched && audio.resume(); };
+new MutationObserver(heed).observe(document.documentElement, { attributeFilter: ['class'] });
+document.addEventListener('visibilitychange', heed);   /* nor does the stream run on behind another tab */
 
 function context() {
   if (page.contains('plain')) return null;
@@ -37,6 +39,7 @@ function context() {
   }
   reel('valley');
   reel('fox');
+  reel('water');
   if (audio.state === 'suspended') audio.resume();
   return audio;
 }
@@ -78,7 +81,8 @@ export function ring(freq, delay = 0, loud = 1) {
    a bird taking off (Ambient-X, 682534), a cockatiel's wings (todorrobot, 714210), hands slapping water (N-RAZM, 390391),
    a fish jumping (paulprit, 507091), a mallard (WavJunction.com, 456770), sparrows (Kimskell, 628951).
    The fox has a file of its own, its cries raised and drawn out from a laugh (Reitanna, 323704) and a small furry
-   creature's purr (Sol5, 447062). */
+   creature's purr (Sol5, 447062). The running water too: two small brooks laid together (andrew1280, 728092, and
+   hoshisato, 853672) and a mill wheel turning (Berwitz, 263583), each joined end to beginning */
 const TAPE = {
   wings: [0.1, 1.78], launch: [2.03, 0.46], launch2: [2.64, 0.305], splashA: [3.095, 0.623],
   splashB: [3.868, 0.742], splashC: [4.76, 0.876], rise: [5.786, 0.88], stir: [6.816, 3.9],
@@ -196,4 +200,30 @@ export function wind(strength, side = 0) {
   air.low.frequency.setTargetAtTime(230 + 420 * k * puffed, t, 0.14);
   air.leaf.frequency.setTargetAtTime(1700 + 1500 * k * puffed, t, 0.2);
   air.pan.pan.setTargetAtTime(Math.max(-0.5, Math.min(0.5, side)), t, 0.2);
+}
+
+/* water that never stops: the stream, and the wheel of the mill. Each has a loudness, a side it comes from, and a speed.
+   Called every picture; it begins once the visitor has touched the page. */
+const RUNS = { stream: [0.5, 14], mill: [15.5, 13] }, runs = {};
+export function flowing(name, loud, side = 0, speed = 1) {
+  const on = touched && window.valley.sound?.() && !page.contains('plain');
+  let r = runs[name];
+  if (!r) {
+    if (!on || !context()) return;
+    const tape = reel('water');
+    if (!(tape instanceof AudioBuffer)) return;
+    const s = audio.createBufferSource(), g = audio.createGain(), pan = audio.createStereoPanner(), [from, long] = RUNS[name];
+    s.buffer = tape;
+    s.loop = true;
+    s.loopStart = from;
+    s.loopEnd = from + long;
+    g.gain.value = 0;
+    s.connect(g).connect(pan).connect(audio.destination);   /* past the echo, which would turn it to hiss */
+    s.start(0, from + Math.random() * long);
+    r = runs[name] = { s, g, pan };
+  }
+  const t = audio.currentTime;
+  r.g.gain.setTargetAtTime(on ? loud : 0, t, on ? 0.35 : 0.08);
+  r.pan.pan.setTargetAtTime(Math.max(-0.6, Math.min(0.6, side)), t, 0.3);
+  r.s.playbackRate.setTargetAtTime(speed, t, 0.3);
 }

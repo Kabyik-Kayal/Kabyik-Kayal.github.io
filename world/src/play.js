@@ -9,7 +9,7 @@ import { makeBook } from './book.js';
 import { art, blink } from './faces.js';
 import { wild } from './wild.js';
 import { feel, hand, passes } from './touch.js';
-import { ring, trickle, yip } from './sound.js';
+import { ring, trickle, yip, flowing } from './sound.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (k) => k * k * (3 - 2 * k);
@@ -376,6 +376,12 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
     const settled = Math.abs(progress - Math.round(progress)) < 0.22;
     const at = (id) => here === id && settled;
     arrived = settled ? arrived + dt : 0;
+
+    /* the nearer the water, the better you hear it */
+    const ear = camera.position, right = world.setFromMatrixColumn(camera.matrixWorld, 0), off = streamX(ear.z) - ear.x, bank = Math.sign(off) * Math.max(0, Math.abs(off) - streamHalf(ear.z));
+    flowing('stream', 0.04 + 0.13 / (1 + (bank * bank + ear.y * ear.y) / 30), (bank * right.x) / 9);
+    from.setFromMatrixPosition(wheel.matrixWorld).sub(ear);
+    flowing('mill', 0.30 * clamp(0.55 + Math.abs(spin) * 1.6, 0.5, 1.5) / (1 + (from.lengthSq() / 42) ** 1.5), from.dot(right) / Math.max(4, from.length()), clamp(0.94 + Math.abs(spin) * 0.3, 0.9, 1.3));
 
     /* the pointer, and who notices it */
     feel(camera, dt);
