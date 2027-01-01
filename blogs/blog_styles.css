@@ -55,6 +55,7 @@ h1 span { padding-bottom: .12em; }
 .links a::before { width: 12px; height: 12px; border-color: #fff6e0; background: rgba(74, 46, 60, .55); }
 .links a span { position: absolute; bottom: 30px; opacity: 0; font: 700 15px var(--title); color: #fff6e0; text-shadow: 0 1px 3px rgba(40, 20, 30, .95), 0 0 6px rgba(40, 20, 30, .7); transition: opacity .2s; pointer-events: none; }
 .links a:hover span, .links a:focus-visible span { opacity: 1; }
+@media (pointer: coarse) { .trail { width: min(300px, 82%); padding-top: 0; bottom: max(8px, env(safe-area-inset-bottom)); } .links a { height: 44px; padding-top: 20px; } .links::before { top: 27px; } .links a span { bottom: 34px; } }
 
 @media (max-width: 899px) {
   .stream { --cam: .7; --m: max(46px, 9.1vw); }

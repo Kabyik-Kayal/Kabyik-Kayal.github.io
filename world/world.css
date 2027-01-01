@@ -353,3 +353,13 @@ html.world:not(.plain) .hangs > * { pointer-events: auto; }
 /* the list of games, read as a page */
 .reel { list-style: none; margin: 0; padding: 0; }
 .reel .btn { margin-top: .7em; }
+
+/* under a finger: dots big enough to hit */
+@media (pointer: coarse) {
+  html.world:not(.plain) .links a { height: 44px; padding-top: 20px; }
+  html.world:not(.plain) .trail { width: min(300px, 82%); padding-top: 0; bottom: max(8px, env(safe-area-inset-bottom)); }
+  html.world:not(.plain) .links::before { top: 27px; }
+  html.world:not(.plain) .links a span { bottom: 34px; }
+  .go a, .socials a { padding-block: 11px; margin-block: -11px; }   /* only what can be hit grows */
+  a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
+}
