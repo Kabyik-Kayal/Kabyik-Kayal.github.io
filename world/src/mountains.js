@@ -71,11 +71,10 @@ const W = 761, H = 321, CELL = 2, X0 = -760, Z0 = -880;
 export async function massif() {
   const res = await fetch(new URL('../assets/range.bin.gz', import.meta.url));
   if (!res.ok) throw new Error('range ' + res.status);
-  let blob = await res.blob();
-  const magic = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  let bytes = await res.arrayBuffer();   /* not blob(): Chrome loses that one when the file was sent for early and is still coming */
+  const magic = new Uint8Array(bytes, 0, 2);
   /* some servers undo the gzip themselves */
-  if (magic[0] === 0x1f && magic[1] === 0x8b) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
-  const bytes = await blob.arrayBuffer();
+  if (magic[0] === 0x1f && magic[1] === 0x8b) bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const N = W * H, raw = new Uint16Array(bytes, 0, N), sun = new Uint8Array(bytes, N * 2, N), flow = new Uint8Array(bytes, N * 3, N);
   for (let j = 0; j < H; j++) for (let i = 1; i < W; i++) raw[j * W + i] += raw[j * W + i - 1];
   const h = (i, j) => raw[Math.min(H - 1, Math.max(0, j)) * W + Math.min(W - 1, Math.max(0, i))] / 400 - 8;
