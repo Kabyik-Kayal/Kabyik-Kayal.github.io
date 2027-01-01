@@ -363,3 +363,5 @@ html.world:not(.plain) .hangs > * { pointer-events: auto; }
   .go a, .socials a { padding-block: 11px; margin-block: -11px; }   /* only what can be hit grows */
   a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 }
+/* an upright phone holds the book small: its words fill more of the page */
+@media (max-width: 600px) and (max-aspect-ratio: 9/10) { html.world:not(.plain) .leaf p { font-size: 1.34em; } }
