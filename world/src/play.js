@@ -228,9 +228,9 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
     since += on ? dt : 0;
     if (reel.length > 1 && since > 9 && !quick) { playing = (playing + 1) % reel.length; since = 0; }
     /* the curtains part as you come up, and close for a moment when the picture changes */
+    if (playing !== shownFilm && (quick || parted < 0.02)) { shownFilm = playing; film.uniforms.map.value = films[shownFilm]; }
     const want = (quick || (on && arrived > 0.3)) && playing === shownFilm ? 1 : 0;
     parted = quick ? want : clamp(parted + clamp(want - parted, -dt * 1.5, dt * 0.85), 0, 1);
-    if (playing !== shownFilm && parted < 0.02) { shownFilm = playing; film.uniforms.map.value = films[shownFilm]; }
     const open = ease(ease(parted));
     curtains.forEach((c, i) => {
       c.scale.x = 1 - 0.81 * open;
@@ -392,10 +392,10 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
       f.mat.uniforms.uLit.value = warm + (i === chosen ? 0.6 : 0);
       f.spot.at.set(0, -0.455, 0);
     });
-    /* shutters close on the old page and open on the new */
+    /* shutters close on the old page and open on the new; where nothing may move, the page simply changes */
+    if (shown !== chosen && (quick || open < 0.03)) { shown = chosen; valley.showProject?.(shown); }
     const wantOpen = at('projects') && shown === chosen ? 1 : 0;
-    if (shown !== chosen && open < 0.03) { shown = chosen; valley.showProject?.(shown); }
-    open = quick ? (shown === chosen ? 1 : 0) : clamp(open + clamp(wantOpen - open, -dt * 2.4, dt * 1.5), 0, 1);
+    open = quick ? 1 : clamp(open + clamp(wantOpen - open, -dt * 2.4, dt * 1.5), 0, 1);
     if (!at('projects') && Math.abs(progress - index('projects')) < 1 && shown === chosen) open = Math.max(open, 0);
     const swingOut = ease(open) * 1.93 + (quick ? 0 : Math.sin(t * 1.1) * 0.02 * open);
     shutters[0].rotation.y = -swingOut;
