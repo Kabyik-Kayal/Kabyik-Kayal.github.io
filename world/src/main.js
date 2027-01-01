@@ -27,6 +27,9 @@ let scale = 1;   /* lowered if this device cannot keep up */
 const query = new URLSearchParams(location.search);
 const still = query.has('still');
 
+/* the sketch is put on screen before the heavy work begins (a page opened in the background is never painted, so not for ever) */
+await new Promise((go) => { requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 150); });
+
 const canvas = document.getElementById('c');
 let renderer;
 try {
