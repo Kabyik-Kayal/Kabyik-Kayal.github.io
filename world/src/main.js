@@ -414,8 +414,34 @@ function lighter() {
   return true;
 }
 
+/* What a slow computer was found to need is kept for a week, for a window of this size: the next visit begins with it.
+   Phones are slow for a while when they are hot or nearly empty, so nothing is kept of them */
+const kept = {
+  since: 0,
+  window: () => [Math.round(innerWidth / 50), Math.round(innerHeight / 50), devicePixelRatio].join(),
+  write(even) {
+    if (small || still || !lean.on) return;
+    try { localStorage.setItem('fit', JSON.stringify({ window: kept.window(), since: kept.since ||= Date.now(), scale, enough, even })); } catch { /* private browsing */ }
+  },
+  forget() { kept.since = 0; try { localStorage.removeItem('fit'); } catch { /* private browsing */ } },
+  /* sets this visit up like the last one; null: there was none, or it needed nothing */
+  take() {
+    if (small || still) return null;
+    try {
+      const k = JSON.parse(localStorage.getItem('fit'));
+      if (!k || k.window !== kept.window() || !(Date.now() - k.since < 6e8) || !(k.scale >= least && k.scale <= 1)) return null;
+      lean.on = true;
+      scale = k.scale;
+      enough = !!k.enough;
+      kept.since = k.since;
+      if (scale < 0.75) sceneTarget.samples = 2;
+      return { even: !!k.even };
+    } catch { return null; }
+  },
+};
+
 /* How easy it must be made for this card is found out before the valley opens, not while you walk in */
-async function fit() {
+async function fit(known) {
   const look = async () => {   /* the best of a few pictures: a card that rested is slow at first */
     let best = 1e9;
     for (let i = 0; i < 3 && best > 20; i++) {   /* a few at a time: only one of them takes the reflection */
@@ -427,6 +453,13 @@ async function fit() {
     return best;
   };
   let took = await look();
+  if (known && took < 20 * scale * scale) {   /* quick enough for the whole picture: something else may have kept it busy last time */
+    lean.on = enough = false;
+    scale = 1;
+    if (sceneTarget.samples < 4) { sceneTarget.samples = 4; sceneTarget.dispose(); }
+    kept.forget();
+    resize();   /* not timed again: the first pictures of another size are slow on any card */
+  }
   while (took > 29) {
     const was = scale;
     if (!lighter()) break;
@@ -434,7 +467,7 @@ async function fit() {
     if (was !== scale && now > took * 0.96) { scale = was; enough = true; resize(); break; }   /* something else holds it up */
     took = now;
   }
-  window.valleyFit = [scale, lean.on, Math.round(took)];   /* for looking into how a slow device was treated */
+  window.valleyFit = [scale, lean.on, Math.round(took), !!known];   /* for looking into how a slow device was treated */
   return took;
 }
 
@@ -496,6 +529,7 @@ function compile() {
 }
 
 async function start() {
+  const known = kept.take();
   const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/').preload();
   const coming = Promise.all([
     new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL(`../assets/world${small ? '-small' : ''}.glb`, import.meta.url).href, (e) => arrived(0.2 * Math.min(1, e.loaded / (e.total || (small ? 1.7e6 : 3.6e6))))),
@@ -698,12 +732,12 @@ async function start() {
     window.valleyAt = progress;
     slow = Math.max(0, slow + (late ? 1 : -0.5));   /* counted once a picture, so one long pause is not taken for a slow card */
     late = false;
-    if (!even && gap < 20 && (slow > (small ? 12 : 20) || (work > 12 && window.drawn > 90))) { even = true; slow = 0; }
+    if (!even && gap < 20 && (slow > (small ? 12 : 20) || (work > 12 && window.drawn > 90))) { even = true; slow = 0; kept.write(even); }
     /* a softer picture only for a card that cannot keep up 30 a second, and never softer than helps; fuller again once it can */
-    if ((slow > 30 || clock.cost > 30) && lighter()) { slow = 0; clock.cost = clock.stride = 9; rested = 0; }
+    if ((slow > 30 || clock.cost > 30) && lighter()) { slow = 0; clock.cost = clock.stride = 9; rested = 0; kept.write(even); }
     else if (scale < 1 && clock.reads) {
       rested = Math.max(clock.cost, clock.stride) < 13 ? rested + 1 : 0;
-      if (rested > 240 && raised < 4) { raised++; rested = 0; scale = scale > 0.89 ? 1 : scale / 0.9; if (scale > 0.75 && sceneTarget.samples < 4) { sceneTarget.samples = 4; sceneTarget.dispose(); } resize(); }
+      if (rested > 240 && raised < 4) { raised++; rested = 0; scale = scale > 0.89 ? 1 : scale / 0.9; if (scale > 0.75 && sceneTarget.samples < 4) { sceneTarget.samples = 4; sceneTarget.dispose(); } resize(); kept.write(even); }
     }
   };
   /* the first pictures build the shaders, out of sight; then the painting comes alive and you walk in */
@@ -715,7 +749,10 @@ async function start() {
     progress = first;
   }
   for (let i = 0; i < 2; i++) { draw(calm.matches ? 6 : performance.now() / 1000); await finished(); }
-  if (!small) even = (await fit()) > 18 && !clock.reads;
+  if (!small) {
+    even = (await fit(known)) > 18 && !clock.reads || !!known?.even && lean.on;
+    kept.write(even);
+  }
   const opened = performance.now();
   requestAnimationFrame(loop);
   valley.opened?.();
