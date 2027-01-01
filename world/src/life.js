@@ -1,6 +1,6 @@
 /* Grass, reeds, wildflowers and falling petals. */
 import * as THREE from 'three';
-import { material, height, shore, rng, fbm, pathX, pathDist, within, HOUSE, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
+import { small, material, height, shore, rng, fbm, pathX, pathDist, within, HOUSE, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
 import { onPath } from './props.js';
 
 const WIND = `uniform float uTime;
@@ -192,7 +192,7 @@ function bloom(kind) {
       return put(c * r - d * across, y0 + (y1 - y0) * u + cup * u * u - dip, d * r + c * across, k, h, u);
     };
     const drop = h ? 0.07 : 0.004;
-    const root = at(0, 0, 0), shape = h ? [[0.34, 0.66], [0.66, 1], [0.91, 0.72]] : [[0.42, 0.78], [0.76, 1]], ring = shape.map(([u, w]) => [at(u, -wide * w, 0), at(u, 0, drop), at(u, wide * w, 0)]), end = at(h ? 0.985 : 1, 0, 0);
+    const root = at(0, 0, 0), shape = h ? small ? [[0.42, 0.78], [0.84, 0.90]] : [[0.34, 0.66], [0.66, 1], [0.91, 0.72]] : [[0.42, 0.78], [0.76, 1]], ring = shape.map(([u, w]) => [at(u, -wide * w, 0), at(u, 0, drop), at(u, wide * w, 0)]), end = at(h ? 0.985 : 1, 0, 0);
     const m = ring[0], n = ring[ring.length - 1];
     if (h) for (const r of ring) { part[r[0]] -= 0.4; part[r[2]] += 0.4; }   /* how far across the petal, for its veins */
     idx.push(root, m[0], m[1], root, m[1], m[2]);

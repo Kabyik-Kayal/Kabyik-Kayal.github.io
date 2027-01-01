@@ -4,7 +4,7 @@
    in front of a face (a shutter, a turning page) still hides it. The page's own elements lie over them, unseen, so links,
    forms, the keyboard and screen readers work as usual. */
 import * as THREE from 'three';
-import { rng, fbm, footing, STATIONS, pen } from './shared.js';
+import { small, rng, fbm, footing, STATIONS, pen } from './shared.js';
 import { solid, glow, blown } from './props.js';
 import { leaves, PAGE } from './book.js';
 import { copyOf } from './scribe.js';
@@ -407,7 +407,9 @@ export function story(stops, post, gltf) {
       };
       if (p.hang) {
         const broad = p.hang === 'chime' ? 1.5 : 1;
-        add(holder, piece(p.hang), mats.paint).scale.set(bell * broad, bell, bell * broad);
+        const cap = add(holder, piece(p.hang), mats.paint);
+        cap.scale.set(bell * broad, bell, bell * broad);
+        if (small) fine.push(cap);
         if (p.hang === 'chime') { const globe = add(holder, piece('chime_glass'), glass[(p.glass * 3) % 5]); globe.scale.set(bell * broad, bell, bell * broad); globe.renderOrder = 3; fine.push(globe); }
       }
       for (const side of p.cords ? [-0.38, 0.38] : []) {
@@ -446,7 +448,8 @@ export function story(stops, post, gltf) {
         const r = p.kind === 'ticket' ? 7 : 5;
         shapeOf = card(p.w, p.h, r);
         front(shapeOf, face(skins[SKIN[p.kind]], lit), p.w, p.h, 1);
-        front(card(p.w, p.h, r, true), mats.edge, p.w + 1.6, p.h + 1.6, 2, -1.4);
+        const rim = front(card(p.w, p.h, r, true), mats.edge, p.w + 1.6, p.h + 1.6, 2, -1.4);
+        if (small && p.hang) fine.push(rim);
         z = 1;
       } else if (p.kind === 'marquee') {
         front(BOX, mats.marquee, p.w, p.h, 10);
@@ -620,6 +623,7 @@ export function story(stops, post, gltf) {
         s.belfry.run(t, away < 7 ? dt : 0, gust, quiet);
         for (const k of s.belfry.all) {
           const [x0, y0, x1, y1] = s.belfry.ends(k), thread = k.p.thread;
+          if (small) thread.visible = away < 8;
           thread.position.set((x0 + x1) / 2, (y0 + y1) / 2, k.p.home.z);
           thread.rotation.z = Math.atan2(x1 - x0, y0 - y1);
           thread.scale.set(1.5 * clamp(away, 1, 6), Math.hypot(x1 - x0, y1 - y0), 1.5);   /* from far off still as wide as a brush line */

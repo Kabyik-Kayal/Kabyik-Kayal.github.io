@@ -1,7 +1,7 @@
 /* Places the Blender-built pieces and hangs foliage on the tree limbs. */
 import * as THREE from 'three';
 import { clumpFoliage } from './foliage.js';
-import { U, material, height, shore, streamX, streamHalf, pathX, pathDist, within, footing, rng, HOUSE, STATIONS, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
+import { small, U, material, height, shore, streamX, streamHalf, pathX, pathDist, within, footing, rng, HOUSE, STATIONS, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
 
 const VERT = `in vec3 aCol; out vec3 vW; out vec3 vN; out vec3 vC;
 #ifndef CLEAN
@@ -219,10 +219,15 @@ export function props(gltf, anchors, detail = 1) {
   lamps.forEach((p, i) => U.uLamps.value[i]?.copy(p));
 
   /* stepping stones up the walk */
-  const T = rng(23);
+  const T = rng(23), flags = [];
   for (let z = -1.5; z > -55; z -= 0.72) {
     const x = pathX(z) + (T() - 0.5) * 0.75, s = 0.62 + T() * 0.5;
-    if (!within(x, z, 0.2)) put('flag', x, z + (T() - 0.5) * 0.25, { y: height(x, z) + 0.015, ry: T() * 6.3, s });
+    if (!within(x, z, 0.2)) flags.push(put('flag', x, z + (T() - 0.5) * 0.25, { y: height(x, z) + 0.015, ry: T() * 6.3, s }));
+  }
+  if (small) {   /* laid in one go: a phone is slow at being told of one thing after another */
+    const all = new THREE.InstancedMesh(flags[0].geometry, paintMat, flags.length);
+    flags.forEach((m, i) => { m.updateMatrix(); all.setMatrixAt(i, m.matrix); group.remove(m); });
+    group.add(all);
   }
 
   /* stream stones: a ragged line down each bank plus a few midstream, returned so the water can foam round them */

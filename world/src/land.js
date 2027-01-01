@@ -1,6 +1,6 @@
 /* The ground, the sky, and where the woods grow. */
 import * as THREE from 'three';
-import { material, height, rng, fbm, noise, shore, pathDist, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
+import { small, material, height, rng, fbm, noise, shore, pathDist, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
 import { forestHeight } from './mountains.js';
 
 /* the shade and worn earth round each built place, written out for the ground's shader */
@@ -12,7 +12,7 @@ const places = STATIONS.map((s) => {
 }).join('\n');
 
 export function ground() {
-  const N = 260, g = new THREE.PlaneGeometry(2, 2, N, N);
+  const N = small ? 190 : 260, g = new THREE.PlaneGeometry(2, 2, N, N);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i), v = p.getY(i);

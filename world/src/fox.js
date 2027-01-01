@@ -482,7 +482,7 @@ export function makeFox(data, { calm, small }) {
     const off = (Math.max(0, camera.position.distanceTo(ball.center) - ball.radius) / uniforms.uSize.value) * 0.999;
     let lo = 0, hi = sown.n;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (sown.far[mid] > off) lo = mid + 1; else hi = mid; }
-    lock.instanceCount = lo;
+    lock.instanceCount = small && camera.position.y < 0 ? lo >> 1 : lo;   /* the water shows a phone no single hair */
   };
 
   /* ---- what it wears and looks with, each in the measure of the standing fox, hung on its bone ---- */
