@@ -1,0 +1,598 @@
+/* Scene assembly, the walk between the page's sections, and a frame loop that leaves the graphics card mostly idle.
+   ?still renders only when asked (window.show / window.look), for checking the picture without running a loop. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { U, SUN, SKY_BOX, material } from './shared.js';
+import { ground, sky, woodland } from './land.js';
+import { massif, forestRidge } from './mountains.js';
+import { clouds, skyName } from './clouds.js';
+import { farTrees, focus } from './foliage.js';
+import { props } from './props.js';
+import { grass, tufts, flowers, petals } from './life.js';
+import { butterflies } from './butterflies.js';
+import { STOPS, homes } from './stops.js';
+import { water } from './water.js';
+import { breeze } from './breeze.js';
+import { solids } from './solids.js';
+import { story } from './story.js';
+import { play } from './play.js';
+import { gouache, openSky } from './gouache.js';
+
+const root = document.documentElement, valley = window.valley;
+const small = matchMedia('(max-width: 800px), (pointer: coarse)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const MAX_PIXELS = small ? 1280 * 720 : 1924 * 1084, DETAIL = small ? 0.6 : 1;
+let scale = 1;   /* lowered if this device cannot keep up */
+const query = new URLSearchParams(location.search);
+const still = query.has('still');
+
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, preserveDrawingBuffer: still, powerPreference: 'default' });
+} catch (e) {
+  window.valleyFailed();
+  throw e;
+}
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.info.autoReset = false;
+const gl = renderer.getContext();
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(46, 1, 0.3, 1500);
+camera.layers.enableAll();
+camera.layers.disable(3);   /* the windows over the words are cut last */
+
+/* layer 0 casts shadows and shows in the water, 1 is seen directly only, 2 shows in the water but casts nothing */
+const add = (obj, layer) => { obj.traverse((o) => o.layers.set(layer)); scene.add(obj); return obj; };
+
+const SHADOW = small ? 2048 : 4096;
+const shadowTarget = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: new THREE.DepthTexture(SHADOW, SHADOW) });
+const mirrorTarget = new THREE.WebGLRenderTarget(4, 4);
+const sceneTarget = new THREE.WebGLRenderTarget(4, 4, { samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
+const mirrorM = new THREE.Matrix4();
+const mirrorCam = camera.clone();
+mirrorCam.layers.set(0);
+mirrorCam.layers.enable(2);
+
+/* ---- finishing the picture: soft contact shade, a little glow off bright things, fine tinted lines, smooth edges ---- */
+const post = new THREE.Scene();
+const postCam = new THREE.Camera();
+const half = (type) => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type });
+const shadeTarget = half(), shadeSoft = half(), glowA = half(), glowB = half(), inkTarget = half();
+const uRes = { value: new THREE.Vector2() }, uNear = { value: camera.near }, uFar = { value: camera.far }, uDepth = { value: sceneTarget.depthTexture }, uColor = { value: sceneTarget.texture };
+const uLens = { value: new THREE.Vector2() };   /* turns a screen place and a depth into a place before the camera */
+const DEPTH = `uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar; in vec2 vUv; out vec4 o;
+  float Z(vec2 uv){ float d = textureLod(uDepth, uv, 0.).r; return uNear*uFar/(uFar - d*(uFar-uNear)); }`;
+const pass = (fragment, uniforms) => material(`out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }`, fragment,
+  { uDepth, uRes, uNear, uFar, uColor, ...uniforms }, { depthTest: false, depthWrite: false });
+/* how hemmed in each spot is by what stands near it */
+const shadeMat = pass(`${DEPTH} uniform vec2 uLens;
+  vec3 P(vec2 uv){ float z = Z(uv); return vec3((uv*2.-1.)*uLens*z, -z); }
+  void main(){
+    float z = Z(vUv);
+    if(z > 70.){ o = vec4(1., z, 0., 1.); return; }
+    vec2 e = 2./uRes;
+    vec3 p = P(vUv), r = P(vUv+vec2(e.x,0.))-p, l = p-P(vUv-vec2(e.x,0.)), u = P(vUv+vec2(0.,e.y))-p, d = p-P(vUv-vec2(0.,e.y));
+    vec3 N = normalize(cross(abs(r.z)<abs(l.z)?r:l, abs(u.z)<abs(d.z)?u:d));
+    float reach = .62, wide = clamp(reach/(z*uLens.y*2.), 3./uRes.y, .14), sum = 0.;
+    /* sixteen turnings in a square of four by four, which the next pass evens out exactly: no grain is left */
+    ivec2 q4 = ivec2(gl_FragCoord.xy) & 3; float turn = float((q4.x*5 + q4.y*4 + (q4.y&1)*2) & 15)/16.*6.2832;
+    for(int i=0;i<12;i++){
+      float a = float(i)*2.39996 + turn, k = sqrt((float(i)+.5)/12.);
+      vec3 v = P(vUv + vec2(cos(a)*uRes.y/uRes.x, sin(a))*k*wide) - p;
+      float d2 = dot(v,v);
+      sum += max(0., dot(v,N)*inversesqrt(d2+1e-4) - .12) * (1.-smoothstep(reach*.4, reach*1.5, sqrt(d2)));
+    }
+    o = vec4(clamp(1.-sum/12.*2.7, 0., 1.), 0., 0., 1.);
+  }`, { uLens });
+const softMat = pass(`${DEPTH} uniform sampler2D uFrom; uniform vec2 uStep;
+  void main(){ float z = Z(vUv), s = 0., w = 0.;
+    for(int y=-2;y<=1;y++) for(int x=-2;x<=1;x++){ vec2 q = vUv + (vec2(x,y)+.5)*uStep; float k = exp(-abs(Z(q)-z)/(z*.02+.02)*1.5) + .001; s += textureLod(uFrom,q,0.).r*k; w += k; }
+    o = vec4(vec3(s/w),1.); }`, { uFrom: { value: shadeTarget.texture }, uStep: { value: new THREE.Vector2() } });
+const brightMat = pass(`uniform sampler2D uColor; uniform vec2 uStep; in vec2 vUv; out vec4 o;
+  void main(){ vec3 s = vec3(0.); for(int i=0;i<4;i++) s += textureLod(uColor, vUv + (vec2(i%2,i/2)*2.-1.)*uStep, 0.).rgb*.25;
+    float l = max(s.r, max(s.g, s.b)); o = vec4(s*smoothstep(.76,1.02,l), 1.); }`, { uStep: { value: new THREE.Vector2() } });
+const blurMat = pass(`uniform sampler2D uFrom; uniform vec2 uStep; in vec2 vUv; out vec4 o;
+  void main(){ vec3 s = textureLod(uFrom, vUv, 0.).rgb*.196; 
+    s += (textureLod(uFrom, vUv+uStep*1.41, 0.).rgb + textureLod(uFrom, vUv-uStep*1.41, 0.).rgb)*.297;
+    s += (textureLod(uFrom, vUv+uStep*3.29, 0.).rgb + textureLod(uFrom, vUv-uStep*3.29, 0.).rgb)*.0945;
+    s += (textureLod(uFrom, vUv+uStep*5.18, 0.).rgb + textureLod(uFrom, vUv-uStep*5.18, 0.).rgb)*.0104; o = vec4(s, 1.); }`, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } });
+const inkMat = pass(`${DEPTH} uniform sampler2D uColor, uShade, uGlow;
+  void main(){
+    vec2 px = 1./uRes;
+    vec4 c = textureLod(uColor, vUv, 0.);
+    float s = max(.85, uRes.y/1080.);
+    vec2 X = vec2(px.x*s,0.), Y = vec2(0.,px.y*s);
+    float z = Z(vUv), zl = Z(vUv-X), zr = Z(vUv+X), zd = Z(vUv-Y), zu = Z(vUv+Y);
+    float lap = (abs(1./zl + 1./zr - 2./z) + abs(1./zu + 1./zd - 2./z))*z;
+    float mask = max(c.a, max(max(textureLod(uColor,vUv-X,0.).a, textureLod(uColor,vUv+X,0.).a), max(textureLod(uColor,vUv-Y,0.).a, textureLod(uColor,vUv+Y,0.).a)));
+    float ink = smoothstep(.02,.10,lap) * mask * (1.-smoothstep(9.,30.,z));
+    float ao = textureLod(uShade, vUv, 0.).r;
+    ao = mix(1., ao, (1.-smoothstep(28.,62.,z))*mix(.34,1.,c.a));
+    vec3 col = c.rgb * mix(mix(vec3(.22,.20,.27), vec3(.50,.42,.40), c.rgb), vec3(1.), ao);   /* corners sink into a deeper note of their own colour, never grey */
+    vec3 line = col*col*vec3(.62,.44,.42);                     /* each line is a darker note of the colour it edges */
+    col = mix(col, line, ink*.58);
+    vec3 g = textureLod(uGlow, vUv, 0.).rgb;
+    col += g*vec3(1.06,1.,.88)*(1.-clamp(col,0.,1.)*.72)*.42;
+    col = mix(vec3(dot(col, vec3(.299,.587,.114))), col, 1.01);
+    col = mix(col, col*col*(3.-2.*col), .07);                  /* a gentle curve for depth */
+    o = vec4(clamp(col,0.,1.), 1.);
+  }`, { uShade: { value: shadeSoft.texture }, uGlow: { value: glowA.texture } });
+/* smooth what is left of the stair-steps along edges */
+const lastMat = pass(`uniform sampler2D uFrom; uniform vec2 uRes; in vec2 vUv; out vec4 o;
+  float L(vec3 c){ return dot(c, vec3(.299,.587,.114)); }
+  void main(){
+    vec2 p = 1./uRes; vec3 m = textureLod(uFrom, vUv, 0.).rgb;
+    float a = L(textureLod(uFrom, vUv+vec2(-1,-1)*p, 0.).rgb), b = L(textureLod(uFrom, vUv+vec2(1,-1)*p, 0.).rgb), c = L(textureLod(uFrom, vUv+vec2(-1,1)*p, 0.).rgb), d = L(textureLod(uFrom, vUv+vec2(1,1)*p, 0.).rgb), e = L(m);
+    float lo = min(e, min(min(a,b), min(c,d))), hi = max(e, max(max(a,b), max(c,d)));
+    if(hi-lo < max(.04, hi*.10)){ o = vec4(m, 1.); return; }
+    vec2 dir = vec2(-((a+b)-(c+d)), (a+c)-(b+d));
+    dir = clamp(dir/(min(abs(dir.x),abs(dir.y)) + max((a+b+c+d)*.03, .008)), -8., 8.)*p;
+    vec3 A = .5*(textureLod(uFrom, vUv-dir/6., 0.).rgb + textureLod(uFrom, vUv+dir/6., 0.).rgb);
+    vec3 B = A*.5 + .25*(textureLod(uFrom, vUv-dir*.5, 0.).rgb + textureLod(uFrom, vUv+dir*.5, 0.).rgb);
+    float l = L(B);
+    o = vec4(l < lo || l > hi ? A : B, 1.);
+  }`, { uFrom: { value: inkTarget.texture } });
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), inkMat);
+quad.frustumCulled = false;
+post.add(quad);
+const run = (mat, to) => { quad.material = mat; renderer.setRenderTarget(to); renderer.render(post, postCam); };
+function finish() {
+  const H = uRes.value, far = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  uLens.value.set(far * camera.aspect, far);
+  run(shadeMat, shadeTarget);
+  run(softMat, shadeSoft);
+  brightMat.uniforms.uStep.value.set(1 / H.x, 1 / H.y);
+  run(brightMat, glowA);
+  for (let i = 0; i < 2; i++) {   /* twice round, the second wider */
+    const k = (i ? 2.1 : 1) * 4;
+    blurMat.uniforms.uFrom.value = glowA.texture;
+    blurMat.uniforms.uStep.value.set(k / H.x, 0);
+    run(blurMat, glowB);
+    blurMat.uniforms.uFrom.value = glowB.texture;
+    blurMat.uniforms.uStep.value.set(0, k / H.y);
+    run(blurMat, glowA);
+  }
+  run(inkMat, inkTarget);
+  run(lastMat, null);
+}
+
+const vec = (a) => new THREE.Vector3(...a);
+const stops = STOPS.map((k) => ({ ...k, eye: vec(k.eye), aim: vec(k.aim) }));
+const eye = new THREE.Vector3(), via = new THREE.Vector3(), dir = new THREE.Vector3();
+const turnA = new THREE.Quaternion(), turnB = new THREE.Quaternion(), facing = new THREE.Matrix4();
+/* a point out behind a view, on the level */
+const back = (out, s, d) => out.subVectors(s.eye, s.aim).setY(0).normalize().multiplyScalar(d).add(s.eye);
+const turnTo = (q, from, to) => q.setFromRotationMatrix(facing.lookAt(from, to, camera.up));
+let progress = 0, override = null, slid = { shift: 0, rise: 0 };
+let air = null, pace = 0, lastDraw = null;
+let arrive = 0;   /* 1 as the page opens, a few steps back from the first view; 0 once you have walked in */
+
+function place(p) {
+  const i = Math.min(stops.length - 2, Math.max(0, Math.floor(p))), f = Math.min(1, Math.max(0, p - i));
+  const a = stops[i], b = stops[i + 1], portrait = camera.aspect < 0.9, e = f * f * (3 - 2 * f);
+  /* step straight back out of one place, swing along the path, and come in square to the next */
+  const h = (1 - e) * (1 - e) * (1 - e), i1 = 3 * e * (1 - e) * (1 - e), i2 = 3 * e * e * (1 - e), j = e * e * e;
+  back(via, a, 5);
+  eye.set(0, 0, 0).addScaledVector(a.eye, h).addScaledVector(via, i1);
+  back(via, b, 5);
+  eye.addScaledVector(via, i2).addScaledVector(b.eye, j);
+  eye.y += Math.sin(Math.PI * f) * (b.lift || 0);
+  if (arrive && i === 0) { back(via, a, 6.5 * arrive * (1 - e)); eye.add(via).sub(a.eye); eye.y += 1.3 * arrive * (1 - e); }
+  turnTo(turnA, a.eye, a.aim);
+  turnTo(turnB, b.eye, b.aim);
+  camera.position.copy(eye);
+  camera.quaternion.slerpQuaternions(turnA, turnB, e);
+  if (trip) { trip.e = aloft(camera.position, camera.quaternion, trip.k); }
+  if (override) { camera.position.copy(override.eye); camera.lookAt(override.aim); }
+  camera.fov = override ? override.fov : (portrait ? 64 : 46);
+  /* slide the picture so the subject sits beside the card, or above it on a tall screen */
+  const W = sceneTarget.width, H = sceneTarget.height;
+  const shift = override ? 0 : trip ? THREE.MathUtils.lerp(trip.shift, stops[trip.to].shift, trip.e) : THREE.MathUtils.lerp(a.shift, b.shift, f);
+  const rise = override ? 0 : trip ? THREE.MathUtils.lerp(trip.rise, stops[trip.to].rise || 0, trip.e) : THREE.MathUtils.lerp(a.rise || 0, b.rise || 0, f);
+  slid = { shift, rise };
+  camera.setViewOffset(W, H, -shift * W * (root.classList.contains('plain') ? 0 : 1), rise * H, W, H);
+  camera.updateMatrixWorld();
+  camera.getWorldDirection(dir);
+  mirrorCam.position.set(camera.position.x, -camera.position.y, camera.position.z);
+  mirrorCam.lookAt(camera.position.x + dir.x, -camera.position.y - dir.y, camera.position.z + dir.z);
+  mirrorCam.updateMatrixWorld();
+  mirrorCam.projectionMatrix.copy(camera.projectionMatrix);
+}
+
+/* Going to a place further off: one flight from where you are to where you are going, over the valley, not by way of the
+   places between. Of many curves, the shortest on which the camera meets nothing */
+let trip = null, grid = null;
+const bend = (out, c, k) => { const q = 1 - k; return out.set(0, 0, 0).addScaledVector(c[0], q * q * q).addScaledVector(c[1], 3 * q * q * k).addScaledVector(c[2], 3 * q * k * k).addScaledVector(c[3], k * k * k); };
+function flight(from, turn, to, going = null) {
+  const s = stops[to], A = from.clone(), D = s.eye.clone(), way = D.clone().sub(A).setY(0), far = way.length(), side = new THREE.Vector3(-way.z, 0, way.x).normalize();
+  const behindA = going ? going.clone().normalize() : new THREE.Vector3(0, 0, 1).applyQuaternion(turn).setY(0).normalize(),   /* already in the air: on the way it was going */
+     behindD = back(new THREE.Vector3(), s, 1).sub(D);
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), N = 90;
+  let best = null;
+  for (const up of [1.5, 3.5, 6, 9, 13, 18]) for (const off of [3, 6]) for (const l of [0, -5, 5, -11, 11]) for (const r of [0, -5, 5, -11, 11]) {
+    const c = [A, A.clone().addScaledVector(behindA, off).addScaledVector(side, l), D.clone().addScaledVector(behindD, off).addScaledVector(side, r), D];
+    c[1].addScaledVector(way, 0.14).y += up;
+    c[2].addScaledVector(way, -0.14).y += up;
+    let long = 0, met = 0;
+    const extra = up * 0.5 + (Math.abs(l) + Math.abs(r)) * 0.2, most = best ? best.cost - extra : 1e9;
+    q.copy(A);
+    for (let i = 1; i <= N && long + met * 60 < most; i++) { bend(p, c, i / N); long += p.distanceTo(q); q.copy(p); if (grid.blocked(p.x, p.y, p.z, 0.6)) met++; }
+    const cost = long + extra + met * 60;
+    if (!best || cost < best.cost) best = { c, long, met, cost };
+  }
+  /* even steps along the curve */
+  const steps = [0];
+  q.copy(A);
+  for (let i = 1; i <= 200; i++) { bend(p, best.c, i / 200); steps.push(steps[i - 1] + p.distanceTo(q)); q.copy(p); }
+  const time = Math.min(3.4, 1.7 + far * 0.024);
+  return { ...best, steps, to, k: 0, roll: going ? Math.min(2.2, going.length() * time / steps[200]) : 0, turn: turn.clone(), home: turnTo(new THREE.Quaternion(), s.eye, s.aim), time, high: Math.min(0.2, Math.max(0, best.c[1].y - A.y) * 0.016) };
+}
+const gentle = (k) => k * k * k * (k * (6 * k - 15) + 10);
+const soft = (k) => 0.5 * gentle(k) + 0.5 * k * k * (3 - 2 * k) + trip.roll * k * (1 - k) ** 3 * (1 + 3 * k);   /* roll: the speed it has already */
+/* how far on it is, 0 to 1, and the camera there */
+function aloft(out, turn, k) {
+  const e = soft(k), goal = e * trip.steps[200];
+  let i = 1;
+  while (i < 200 && trip.steps[i] < goal) i++;
+  bend(out, trip.c, (i - 1 + (goal - trip.steps[i - 1]) / Math.max(1e-6, trip.steps[i] - trip.steps[i - 1])) / 200);
+  turn.slerpQuaternions(trip.turn, trip.home, e).multiply(turnA.setFromAxisAngle(camera.up.set(1, 0, 0), -trip.high * Math.sin(Math.PI * e) ** 2));   /* looking down a little on the way over */
+  camera.up.set(0, 1, 0);
+  return e;
+}
+
+let title = null, tale = null, things = null;   /* the portfolio's words in the valley, and what can be touched there */
+function resize() {
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+  const ratio = Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (w * h))) * scale;
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(w, h, false);
+  const W = Math.floor(w * ratio), H = Math.floor(h * ratio);
+  sceneTarget.setSize(W, H);
+  mirrorTarget.setSize(Math.ceil(W * 0.45), Math.ceil(H * 0.45));
+  uRes.value.set(W, H);
+  inkTarget.setSize(W, H);
+  for (const t of [shadeTarget, shadeSoft]) t.setSize(W >> 1, H >> 1);
+  for (const t of [glowA, glowB]) t.setSize(W >> 2, H >> 2);
+  softMat.uniforms.uStep.value.set(2 / W, 2 / H);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  /* a new arrangement of the places needs the loose things moved and the shadows cast again */
+  title?.place(...(w / h < 0.9 ? [9.8, 24, 28] : [9.8, 16.6, 36]));
+  const shape = tale?.layout(w, h);
+  if (shape) {
+    things.layout(shape);
+    if (U.uShadow.value) { castShadows(); openSky(renderer, scene, caster, { small, rest }); }
+  }
+}
+
+/* built things and near trees, with the room each takes up: those far off are too small in the water to be worth drawing twice */
+let mirrored = [], turns = 0;
+
+function draw(t) {
+  renderer.info.reset();
+  U.uTime.value = t;
+  place(progress);
+  air?.update(lastDraw === null ? 0 : Math.min(0.1, Math.max(0, t - lastDraw)), pace, camera);
+  lastDraw = t;
+  title?.update(trip ? THREE.MathUtils.lerp(trip.from, trip.to, trip.e) : progress, arrive);
+  things?.update(progress, t, camera, canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
+  tale?.update(progress, t, camera, calm.matches);
+  /* the reflection is taken every other time; the water knows where it was taken from, so it still lies in place */
+  if (still || (turns++ & 1) === 0) {
+    mirrorM.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse);
+    U.uClipY.value = -0.03;
+    renderer.setRenderTarget(mirrorTarget);
+    focus(mirrorCam, true);
+    const away = mirrored.filter((m) => m.thing.visible && camera.position.distanceTo(m.ball.center) - m.ball.radius > 24);
+    for (const m of away) m.thing.visible = false;
+    renderer.render(scene, mirrorCam);
+    for (const m of away) m.thing.visible = true;
+  }
+  focus(camera, false);
+  U.uClipY.value = -1e4;
+  renderer.setRenderTarget(sceneTarget);
+  renderer.render(scene, camera);
+  finish();
+  camera.layers.set(3);
+  renderer.autoClear = false;
+  renderer.render(scene, camera);
+  renderer.autoClear = true;
+  camera.layers.enableAll();
+  camera.layers.disable(3);
+}
+
+/* how long the card really works on a frame, by its own clock where the browser lets us read it */
+function gpuClock() {
+  const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), waiting = [];
+  const c = {
+    /* standing and walking are timed apart: a card that is mostly resting runs at a lower speed and seems slower than it is */
+    cost: 9, stride: 9, walking: false,
+    begin() { if (ext && waiting.length < 4) { c.open = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, c.open); } },
+    end() { if (c.open) { gl.endQuery(ext.TIME_ELAPSED_EXT); waiting.push(c.open); c.open = null; } },
+    read() {
+      while (waiting.length && gl.getQueryParameter(waiting[0], gl.QUERY_RESULT_AVAILABLE)) {
+        const q = waiting.shift();
+        if (!gl.getParameter(ext.GPU_DISJOINT_EXT) && window.drawn > 40) {   /* the first frames build the shaders and say nothing */
+          const kind = c.walking ? 'stride' : 'cost';
+          c[kind] += (Math.min(40, gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6) - c[kind]) * 0.08;
+        }
+        gl.deleteQuery(q);
+      }
+      window.frameCost = c.cost;
+      window.strideCost = c.stride;
+    },
+  };
+  return c;
+}
+
+/* resolves when the card has finished the work queued so far */
+function finished() {
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return new Promise((done) => {
+    const check = () => {
+      if (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) return setTimeout(check, 2);
+      gl.deleteSync(sync);
+      done();
+    };
+    setTimeout(check, 0);
+  });
+}
+
+let caster = null;
+function castShadows() {
+  const r = SKY_BOX.half, cam = new THREE.OrthographicCamera(-r, r, r, -r, 1, 170);
+  const centre = new THREE.Vector3(SKY_BOX.x, 0, SKY_BOX.z);
+  cam.position.copy(centre).addScaledVector(SUN, 70);
+  cam.lookAt(centre);
+  cam.updateMatrixWorld();
+  cam.layers.set(0);
+  caster ||= material(
+    `void main(){ vec4 p = vec4(position,1.);
+       #ifdef USE_INSTANCING
+       p = instanceMatrix*p;
+       #endif
+       gl_Position = projectionMatrix*viewMatrix*modelMatrix*p; }`,
+    `out vec4 o; void main(){ o = vec4(1.); }`, {}, { side: THREE.DoubleSide });
+  scene.overrideMaterial = caster;
+  U.uShadow.value = null;
+  renderer.setRenderTarget(shadowTarget);
+  renderer.render(scene, cam);
+  renderer.setRenderTarget(null);
+  scene.overrideMaterial = null;
+  U.uShadowM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  U.uShadow.value = shadowTarget.depthTexture;
+}
+
+const rest = async (ms = 40) => { await finished(); await new Promise((r) => setTimeout(r, ms)); };
+
+/* the washes on the opening page follow what has come */
+const arrived = (part) => valley.arrived?.(part);
+
+async function start() {
+  const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+  const [gltf, anchors, fox] = await Promise.all([
+    new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL('../assets/world.glb', import.meta.url).href, (e) => arrived(0.2 * Math.min(1, e.loaded / (e.total || 7e6)))),
+    fetch(new URL('../assets/anchors.json', import.meta.url)).then((r) => r.json()),
+    fetch(new URL('../assets/fox.bin', import.meta.url)).then((r) => r.arrayBuffer()),
+  ]);
+  gltf.fox = fox;
+  draco.dispose();
+  gouache(renderer);
+  const built = props(gltf, anchors, DETAIL);
+  add(built.group, 0);
+  grid = solids();
+  const woods = woodland();
+  grid.lay(built.group, (o) => o.userData.flat);
+  grid.crowns(built.clumps, woods);
+  add(ground(), 2).renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
+  add(sky(), 2).renderOrder = 5;
+  arrived(0.3);
+  await rest();
+  add(await massif(), 2);
+  arrived(0.4);
+  await rest();
+  add(forestRidge(), 2);
+  add(farTrees(woods), 2);
+  add(await clouds(renderer, rest), 2);
+  arrived(0.5);
+  await rest();
+  add(water(built.foam, mirrorTarget.texture, mirrorM), 1).renderOrder = 4;
+  add(grass(DETAIL), 1);
+  add(tufts(DETAIL), 1);
+  add(flowers(DETAIL, built.potted), 1);
+  add(petals(built.clumps, grid), 1);
+  add(butterflies(homes(), grid), 1);
+  air = breeze();
+  add(air.group, 1);
+  arrived(0.6);
+  await rest();
+  /* the boards are painted with the page's lettering, so wait for it (but not for ever) */
+  await Promise.race([Promise.all(['Kaisei Decol', 'Zen Maru Gothic'].map((f) => document.fonts.load(`700 40px "${f}"`))).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+  title = skyName(renderer, document.querySelector('#hero h1').textContent.trim(), '"Kaisei Decol", Georgia, serif');
+  add(title.mesh, 1);
+  valley.load = (map) => renderer.initTexture(map);
+  tale = story(stops, { uDepth, uRes, uNear, uFar }, gltf);
+  things = play(tale, gltf, stops, { calm, still, small, grid });
+  scene.add(tale.group, things.group);
+
+  arrived(0.7);
+  await rest();
+  resize();
+  scene.updateMatrixWorld(true);
+  grid.lay(tale.group);
+  things.lay(grid);
+  mirrored = [...built.group.children, ...tale.group.children].map((thing) => {
+    const own = thing.children[0]?.boundingSphere, ball = own ? own.clone() : new THREE.Box3().setFromObject(thing).getBoundingSphere(new THREE.Sphere());   /* a tree's leaves already know theirs */
+    return { thing, ball };
+  });
+  /* the card's driver builds all the shaders at once, off to the side, so that the opening page never stops for them */
+  const hidden = [];
+  scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  renderer.setRenderTarget(sceneTarget);
+  renderer.compile(scene, camera);
+  for (const o of hidden) o.visible = false;
+  for (const [mat, to] of [[shadeMat, sceneTarget], [softMat, sceneTarget], [brightMat, sceneTarget], [blurMat, sceneTarget], [inkMat, sceneTarget], [lastMat, null]]) { quad.material = mat; renderer.setRenderTarget(to); renderer.compile(post, postCam); }
+  renderer.setRenderTarget(null);
+  const begun = performance.now();
+  for (let all = 0, left = 1; left && performance.now() - begun < 20000;) {
+    left = renderer.info.programs.filter((p) => !p.isReady()).length;
+    all = Math.max(all, left);
+    arrived(0.7 + 0.2 * (all ? 1 - left / all : 1));
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  castShadows();
+  let seen = 0;
+  await openSky(renderer, scene, caster, { small, rest: () => { arrived(0.9 + 0.0035 * ++seen); return rest(8); } });
+  if (still) await things.ready;
+  await finished();
+
+  if (still) {
+    window.show = async (p = 0, t = 6) => {
+      progress = p;
+      const t0 = performance.now();
+      draw(t);
+      await finished();
+      return { ms: Math.round(performance.now() - t0), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, size: [sceneTarget.width, sceneTarget.height] };
+    };
+    /* what a frame costs: a short burst, averaged */
+    window.cost = async (p = 0, n = 8, t = 20) => {
+      progress = p;
+      await finished();
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) draw(t + i / 30);
+      const cpu = performance.now() - t0;
+      await finished();
+      return { ms: +((performance.now() - t0) / n).toFixed(1), cpu: +(cpu / n).toFixed(1), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+    };
+    /* let n moments pass, so that things are caught in the middle of what they do */
+    window.run = async (p, t, seconds, step = 1 / 30) => {
+      progress = p;
+      for (let i = 0, n = Math.round(seconds / step); i < n; i++) { place(p); U.uTime.value = t + i * step; things.update(p, t + i * step, camera, innerWidth, innerHeight); }
+      return window.show(p, t + seconds);
+    };
+    window.valleyPace = (v) => { pace = v; };
+    window.valleyArrive = (v) => { arrive = v; };
+    window.valleyScene = scene;
+    window.valleyGrid = grid;
+    window.valleyFlight = (a, b) => { place(a); return flight(camera.position, camera.quaternion, b); };
+    window.valleyClumps = built.clumps;
+    window.valleyTale = tale;
+    window.valleyThings = things;
+    window.valleyPlace = (p) => { place(p); return camera.position; };
+    window.valleyPost = { shadeMat, softMat, inkMat, lastMat, run, sceneTarget, renderer, U, THREE };
+    window.valleyCamera = camera;
+    /* close look at any part of the scene: window.look([eye], [aim], fov) */
+    window.look = async (from, at, fov = 46, t = 0, p = 0) => {
+      override = { eye: vec(from), aim: vec(at), fov };
+      const out = await window.show(p, t);
+      override = null;
+      return out;
+    };
+    addEventListener('resize', () => { resize(); window.show(progress); });
+    window.ready = await window.show(+query.get('p') || 0);
+    root.classList.add('ready');
+    document.querySelector('.open')?.remove();
+    return;
+  }
+
+  addEventListener('resize', () => { resize(); dirty = true; });
+  valley.listeners.push(() => (dirty = true));
+  valley.poke = () => (dirty = true);
+  progress = valley.stop;
+  let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, speed = 0, slow = 0, late = false, flown = null;
+  const beats = [];
+  const clock = gpuClock();
+  const loop = (now) => {
+    requestAnimationFrame(loop);
+    if (document.hidden || root.classList.contains('plain')) { last = now; return; }
+    clock.read();
+    /* how often this screen refreshes */
+    if (now - before < 60) beats.push(now - before);
+    before = now;
+    if (beats.length > 40) { beat = beats.sort((a, b) => a - b)[20]; beats.length = 0; }
+    /* load limit: standing still, 60 pictures a second only where they are cheap, else 30, so the card rests at least half
+       the time. It may work harder for the second or two of walking, where a low pace is seen as stutter.
+       Always a whole number of screen refreshes apart: an uneven pace looks like stumbling */
+    if (arrive) { const k = Math.min(1, Math.max(0, (now - opened - 900) / 4200)); arrive = 1 - k * k * k * (k * (6 * k - 15) + 10); if (valley.stop > 0.5) arrive = 0; }
+    if (valley.leap) {
+      valley.leap = false;
+      const to = Math.round(valley.stop);
+      if (!calm.matches && (trip ? trip.to !== to : Math.abs(to - progress) > 1.2)) {
+        const { shift, rise } = slid;
+        let going = null;
+        if (trip) { aloft(via, turnB, Math.max(0, trip.k - 0.01)); going = camera.position.clone().sub(via).divideScalar(0.01 * trip.time); if (going.length() < 1) going = null; }
+        trip = Object.assign(flight(camera.position, camera.quaternion, to, going), { shift, rise, from: trip ? THREE.MathUtils.lerp(trip.from, trip.to, trip.e) : progress, e: 0 });
+        speed = arrive = 0;
+      }
+    }
+    const walking = trip || arrive > 0 || air.force > 0.15 || Math.abs(valley.stop - progress) > 0.003 || Math.abs(speed) > 0.01;
+    if (walking !== clock.walking) { clock.walking = walking; if (walking) clock.stride = Math.min(clock.stride, 11); }
+    const gap = (walking ? clock.stride < 13 : clock.cost < 5.5) ? 1000 / 60 : 1000 / 30;
+    if (++ticks < Math.round(gap / beat)) return;
+    if (flown && gl.clientWaitSync(flown, 0, 0) === gl.TIMEOUT_EXPIRED) { late = window.drawn > 90 && gap > 20; return; }   /* still busy with the last one */
+    if (calm.matches) {
+      /* reduced motion: hold still, and repaint only when the reader has moved */
+      if (!dirty) return;
+      progress = Math.round(valley.stop);
+      trip = null;
+    } else if (trip) {
+      trip.k += Math.min(0.05, (now - last) / 1000) / trip.time;
+      /* to everything else you have left the one place, and then are about to reach the other */
+      const near = trip.k < 0.5 ? Math.round(trip.from) : trip.to, toward = Math.sign(trip.to - trip.from) * (trip.k < 0.5 ? 0.31 : -0.31);
+      progress = near + toward;
+      if (trip.k >= 1) { progress = trip.to; trip = null; }
+    } else {
+      /* set off gently, walk, and slow down before the next place */
+      const dt = Math.min(0.1, (now - last) / 1000), T = 0.36, w = 2 / T, x = w * dt, ease = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+      const top = (1.25 + 0.9 * Math.abs(progress - valley.stop)) * T, left = Math.min(top, Math.max(-top, progress - valley.stop)), goal = progress - left, pull = (speed + w * left) * dt;
+      speed = (speed - w * pull) * ease;
+      progress = goal + (left + pull) * ease;
+    }
+    pace = calm.matches ? 0 : Math.max(Math.abs(speed) * 1.5, arrive > 0 ? Math.sin(Math.PI * arrive) * 0.55 : 0);
+    if (trip) pace = Math.sin(Math.PI * trip.k) ** 0.7;
+    if (pace < 0.03) pace = 0;
+    dirty = false;
+    ticks = 0;
+    last = now;
+    if (flown) gl.deleteSync(flown);
+    clock.begin();
+    draw(calm.matches ? 6 : now / 1000);
+    clock.end();
+    flown = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    window.drawn = (window.drawn || 0) + 1;
+    window.valleyAt = progress;
+    slow = Math.max(0, slow + (late ? 1 : -0.5));   /* counted once a picture, so one long pause is not taken for a slow card */
+    late = false;
+    /* a softer picture only for a card that cannot keep up 30 a second */
+    if ((slow > 30 || clock.cost > 30) && scale > 0.8) { scale = Math.max(0.8, scale * 0.9); slow = 0; clock.cost = 8; resize(); }
+  };
+  /* the first pictures build the shaders, out of sight; then the painting comes alive and you walk in */
+  arrive = calm.matches || valley.stop > 0.3 ? 0 : 1;
+  arrived(1);
+  if (!calm.matches) {   /* every place is looked at once, so that the first flight past it does not have to wait for it */
+    const first = progress;
+    for (let i = 0; i < stops.length; i++) { progress = i; draw(performance.now() / 1000); await finished(); flight(camera.position, camera.quaternion, (i + 3) % stops.length); }
+    progress = first;
+  }
+  for (let i = 0; i < 2; i++) { draw(calm.matches ? 6 : performance.now() / 1000); await finished(); }
+  const opened = performance.now();
+  requestAnimationFrame(loop);
+  valley.opened?.();
+  root.classList.add('ready');
+}
+
+const fail = (e) => { console.error(e); window.valleyFailed(); };
+canvas.addEventListener('webglcontextlost', () => window.valleyFailed());
+/* plain readers do not fetch the valley until they ask for it */
+if (root.classList.contains('plain')) {
+  const wait = new MutationObserver(() => {
+    if (root.classList.contains('plain')) return;
+    wait.disconnect();
+    start().catch(fail);
+  });
+  wait.observe(root, { attributes: true, attributeFilter: ['class'] });
+} else start().catch(fail);
