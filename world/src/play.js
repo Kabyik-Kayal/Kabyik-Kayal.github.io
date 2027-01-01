@@ -9,7 +9,7 @@ import { makeBook } from './book.js';
 import { art, blink } from './faces.js';
 import { wild } from './wild.js';
 import { feel, hand, passes } from './touch.js';
-import { ring, trickle, voice } from './sound.js';
+import { ring, trickle, yip } from './sound.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (k) => k * k * (3 - 2 * k);
@@ -108,8 +108,7 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
   movers.add(life.group);
   const pet = spot('*', fox.group, [0, 0.62, 0.1], [0.45, 0.62], 'Pat the fox', () => {
     fox.hop();
-    voice(720, 1500, 0.13, 0.07);
-    voice(900, 1700, 0.11, 0.06, 'triangle', 0.17);
+    yip();
   });
 
   /* ================= About: the storybook on the stump ================= */

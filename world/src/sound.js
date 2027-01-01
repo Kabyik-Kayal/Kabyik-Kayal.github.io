@@ -35,7 +35,8 @@ function context() {
       if (k < 0) d[i] = v; else d[k] = d[k] * Math.sqrt(k / fade) + v * Math.sqrt(1 - k / fade);   /* its end runs into its beginning */
     }
   }
-  if (!tape) reel();
+  reel('valley');
+  reel('fox');
   if (audio.state === 'suspended') audio.resume();
   return audio;
 }
@@ -75,7 +76,9 @@ export function ring(freq, delay = 0, loud = 1) {
 /* Recordings of the real things, one after another in a single file: where each begins, and how long it is (seconds).
    All from freesound.org, given to the public domain (CC0) by the people who made them:
    a bird taking off (Ambient-X, 682534), a cockatiel's wings (todorrobot, 714210), hands slapping water (N-RAZM, 390391),
-   a fish jumping (paulprit, 507091), a mallard (WavJunction.com, 456770), sparrows (Kimskell, 628951) */
+   a fish jumping (paulprit, 507091), a mallard (WavJunction.com, 456770), sparrows (Kimskell, 628951).
+   The fox has a file of its own, its cries raised and drawn out from a laugh (Reitanna, 323704) and a small furry
+   creature's purr (Sol5, 447062). */
 const TAPE = {
   wings: [0.1, 1.78], launch: [2.03, 0.46], launch2: [2.64, 0.305], splashA: [3.095, 0.623],
   splashB: [3.868, 0.742], splashC: [4.76, 0.876], rise: [5.786, 0.88], stir: [6.816, 3.9],
@@ -83,20 +86,23 @@ const TAPE = {
   quack4: [12.976, 0.379], quack5: [13.505, 0.37], chirp0: [14.024, 0.23], chirp1: [14.404, 0.26],
   chirp2: [14.814, 0.26], chirp3: [15.224, 0.24], chirp4: [15.614, 0.28], chirp5: [16.044, 0.28],
 };
-let tape = null;
-function reel() {
-  return tape ||= fetch(new URL('../sound/valley.mp3', import.meta.url)).then((r) => r.arrayBuffer()).then((b) => audio.decodeAudioData(b)).then((b) => (tape = b)).catch(() => (tape = null));
+const CRIES = { kyu: [0.1, 0.244], kyukyu: [0.504, 0.406], mrrp: [1.07, 0.308], mrrpkyu: [1.538, 0.533] };
+const tapes = {};   /* each file: on its way, then its sound, or null if it could not be had */
+function reel(file) {
+  if (!(file in tapes)) tapes[file] = fetch(new URL(`../sound/${file}.mp3`, import.meta.url)).then((r) => r.arrayBuffer()).then((b) => audio.decodeAudioData(b)).catch(() => null).then((b) => (tapes[file] = b));
+  return tapes[file];
 }
 /* play one of them. rate: higher and quicker, or deeper and slower; from: where in it to begin; side: -1 left to 1 right */
 function play(name, loud = 1, how = {}, late = false) {
   const { rate = 1, delay = 0, side = 0, from = 0, long = 0, dull = 0, fall = 0 } = how;
   if (!context()) return;
+  const cry = CRIES[name], tape = reel(cry ? 'fox' : 'valley');
   if (!(tape instanceof AudioBuffer)) {   /* the very first one waits a moment for the tape */
     const asked = performance.now();
-    if (!late) reel().then(() => performance.now() - asked < 700 && play(name, loud, how, true));
+    if (!late) tape?.then(() => performance.now() - asked < 700 && play(name, loud, how, true));
     return;
   }
-  const [start, all] = TAPE[name], length = Math.min(long || all, all - from), t = audio.currentTime + delay, end = t + length / rate;
+  const [start, all] = cry || TAPE[name], length = Math.min(long || all, all - from), t = audio.currentTime + delay, end = t + length / rate;
   const s = audio.createBufferSource(), g = audio.createGain(), pan = audio.createStereoPanner();
   s.buffer = tape;
   s.playbackRate.value = rate;
@@ -149,9 +155,16 @@ export function flutter(size = 1, side = 0) {
   play(one('launch', 'launch2'), 0.5, { rate: rate * 0.95, side: side * 0.6, dull: 8000 });
   play('wings', 0.5, { rate, delay: 0.16, side, fall: 0.85 });
 }
-/* a creature's voice: a note that slides; the fox yips */
+/* a small computed note that slides: the book's pages answer with it */
 export function voice(from, to, long, loud = 0.06, shape = 'triangle', delay = 0) {
   if (context()) note(shape, [[0, from], [long, to]], [[long * 0.2, loud], [long * 0.6, loud * 0.5], [long, 0]], delay);
+}
+
+/* the fox when it is patted: one of its four small cries, never the same one twice running */
+let cried = -1;
+export function yip(side = 0) {
+  cried = (cried + 1 + Math.floor(Math.random() * 3)) % 4;
+  play(['kyu', 'kyukyu', 'mrrp', 'mrrpkyu'][cried], 0.6, { rate: any(0.97, 1.05), side });
 }
 
 /* the wind you walk through: a low breath and the hiss of leaves, as strong as you are fast. Called every picture. */
