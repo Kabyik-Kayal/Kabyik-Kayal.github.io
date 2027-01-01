@@ -306,6 +306,8 @@ function draw(t) {
   title?.update(trip ? THREE.MathUtils.lerp(trip.from, trip.to, trip.e) : progress, arrive);
   things?.update(progress, t, camera, canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
   tale?.update(progress, t, camera, calm.matches);
+  scene.updateMatrixWorld();   /* once for all that is drawn now */
+  scene.matrixWorldAutoUpdate = false;
   /* the reflection is taken every other time; the water knows where it was taken from, so it still lies in place */
   if ((still || missed || (turns++ & 1) === 0) && !(missed = !reflect())) {
     U.uClipY.value = -0.03;
@@ -329,6 +331,7 @@ function draw(t) {
   renderer.autoClear = true;
   camera.layers.enableAll();
   camera.layers.disable(3);
+  scene.matrixWorldAutoUpdate = true;
 }
 
 /* how long the card really works on a frame, by its own clock where the browser lets us read it */
