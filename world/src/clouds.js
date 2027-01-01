@@ -136,7 +136,7 @@ export async function clouds(renderer, rest) {
     const g = stamp(renderer, puffs(kind, A, seed), A, W, H);
     const tex = shade(renderer, g.texture, A, W, H, seed);
     g.dispose();
-    await rest();
+    await rest(10);
 
     const centre = el + tall * 0.35;
     const dir = new THREE.Vector3(Math.sin(az * rad) * Math.cos(centre * rad), Math.sin(centre * rad), -Math.cos(az * rad) * Math.cos(centre * rad));
