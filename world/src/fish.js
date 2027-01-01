@@ -361,6 +361,10 @@ export function carp() {
       }
     });
     meshes[0].instanceMatrix.needsUpdate = move.needsUpdate = open.needsUpdate = true;
+    /* most of the time none of this is there to be seen */
+    meshes[0].visible = meshes[1].visible = leaps.some((l) => !l.out && l.air);
+    walls.visible = crowns.array.some((v, i) => i % 4 === 2 && Math.abs(U.uTime.value - v) < 2);
+    bead.visible = beads.some((b) => b.r);
     beads.forEach((b, i) => {
       b.t += dt;
       if (b.r) {

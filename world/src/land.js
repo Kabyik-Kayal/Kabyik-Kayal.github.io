@@ -1,6 +1,6 @@
 /* The ground, the sky, and where the woods grow. */
 import * as THREE from 'three';
-import { small, material, height, rng, fbm, noise, shore, pathDist, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
+import { small, material, parted, height, rng, fbm, noise, shore, pathDist, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
 import { forestHeight } from './mountains.js';
 
 /* how far it is to the nearest built place, written out for the ground's shader */
@@ -20,7 +20,7 @@ export function ground() {
     p.setXYZ(i, x, height(x, z), z);
   }
   g.computeVertexNormals();
-  return new THREE.Mesh(g, material(
+  return parted(g, material(
     `out vec3 vW; out vec3 vN; void main(){ vW = position; vN = normal; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`,
     `uniform float uClipY; in vec3 vW; in vec3 vN; out vec4 o;
     ${NOISE_GLSL}${STREAM_GLSL}${GROUND_GLSL}${LIGHT_GLSL}
@@ -54,7 +54,7 @@ export function ground() {
       col = paint(col, N, vW, shadowAt(vW));
       col *= mix(vec3(1.), vec3(.88,.86,.92), shade);
       o = vec4(haze(col, vW), 0.);
-    }`));
+    }`), (i) => Math.floor((i % (N + 1)) / (N / 5)) + 100 * Math.floor(Math.floor(i / (N + 1)) / (N / 5)));
 }
 
 export function sky() {

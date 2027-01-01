@@ -158,15 +158,30 @@ export function birds(gltf, { calm, inPlace, grid }) {
     group.add(m);
     return { m, fly, pose };
   };
-  const small = many(assemble(gltf, [['bird', 0], ['bird_shut', 2], ['bird_wing', 1]]), feathers([0.17, 0.55, 0.07], 0.25), PERCH.length);
+  /* the small birds place by place, so that only those in sight are drawn. Each bird knows its flock (f) and its seat in it (i) */
+  const bird = assemble(gltf, [['bird', 0], ['bird_shut', 2], ['bird_wing', 1]]), coat = feathers([0.17, 0.55, 0.07], 0.25), flocks = new Map();
+  const flockOf = (id) => {
+    if (!flocks.has(id)) {
+      const own = new THREE.BufferGeometry();
+      for (const name of Object.keys(bird.attributes)) own.setAttribute(name, bird.attributes[name]);
+      own.setIndex(bird.index);
+      const f = many(own, coat, PERCH.filter((p) => p[0] === id).length);
+      f.taken = 0;
+      f.m.frustumCulled = true;
+      f.m.boundingSphere = f.m.userData.ball = new THREE.Sphere();
+      flocks.set(id, f);
+    }
+    return flocks.get(id);
+  };
   const high = many(assemble(gltf, [['crane', 0], ['crane_wing', 1]]), feathers([0.07, 0.05, 0.13], 0.70), FLOCK);
   high.pose.array.forEach((_, i, a) => { if (i % 4 === 3) a[i] = CRANE; });
 
-  const list = PERCH.map(([id, x, y, z, kind], i) => {
+  const list = PERCH.map(([id, x, y, z, kind], nth) => {
+    const f = flockOf(id), i = f.taken++;
     const home = inPlace(id, x, y, z);
     if (y < 0.05) home.y = height(home.x, home.z);
-    small.pose.array[i * 4 + 3] = kind;
-    return { i, id, kind, home, at: home.clone(), turn: R() * 6.3, want: 0, tilt: 0, hopAt: -9, next: R() * 4, away: 99, back: 6 + R() * 5,
+    f.pose.array[i * 4 + 3] = kind;
+    return { f, i, nth, id, kind, home, at: home.clone(), turn: R() * 6.3, want: 0, tilt: 0, hopAt: -9, next: R() * 4, away: 99, back: 6 + R() * 5,
       yaw: 0, nod: 0, lookYaw: 0, lookNod: 0, look: R() * 2, tail: 0, flick: 0, phase: R() * 6, open: 0, peck: -9, step: new THREE.Vector3(), was: home.clone() };
   });
   /* a way through the air from where it sits: which way, how it curves, how steeply it climbs. k: seconds since it left */
@@ -217,11 +232,19 @@ export function birds(gltf, { calm, inPlace, grid }) {
     return along(b, b.in, 3.4 * u * (0.55 + 0.45 * u), out).setY(out.y + Math.sin(u * 15) * 0.07 * u);
   }
 
+  /* the room a flock takes up, those in the air with it */
+  const box = new THREE.Box3();
+  function room(ball, id) {
+    box.makeEmpty();
+    for (const b of list) if (b.id === id) box.expandByPoint(b.at);
+    box.getBoundingSphere(ball).radius += 0.7;
+  }
+
   function update(t, dt, here, fox) {
     const still = calm.matches;
     for (const b of list) {
       b.away += dt;
-      const near = b.id === here, p = small.pose.array, j = b.i * 4;
+      const near = b.id === here, p = b.f.pose.array, j = b.i * 4;
       if (near && b.away > b.back + IN && !still && (passes(b.home) < 0.45 || (fox && fox.at.distanceTo(b.home) < 1.1))) scare(b);
       if (b.away < b.back + IN) {
         route(b, b.away, b.at);
@@ -233,12 +256,12 @@ export function birds(gltf, { calm, inPlace, grid }) {
         b.open += ((flap ? 1 : 0.3) - b.open) * (1 - Math.exp(-dt * 30));
         const level = Math.min(1, b.away * 4) * (1 - landing);   /* stretched out along its way in the air, upright again to land */
         b.tilt = (0.8 - pitch * 0.8) * level - 0.35 * Math.sin(landing * Math.PI);
-        beat(small.fly.array, b.i, b.phase, b.open, 1.0, clamp(Math.min(b.away * 5, (1 - landing) * 3), 0, 1));
+        beat(b.f.fly.array, b.i, b.phase, b.open, 1.0, clamp(Math.min(b.away * 5, (1 - landing) * 3), 0, 1));
         b.yaw *= 0.8; b.nod = -0.6 * level; b.tail = -0.25 * landing * 2;
         b.look = b.next = t + 0.5;
       } else {
         b.open = 0;
-        small.fly.array.fill(0, j, j + 4);
+        b.f.fly.array.fill(0, j, j + 4);
         b.at.copy(b.home);
         if (!still) {
           if (t > b.next || b.next > t + 9) { b.next = t + 1.2 + Math.random() * 3.6; b.hopAt = t; b.want = b.turn + (Math.random() - 0.5) * 2.4; }
@@ -258,18 +281,19 @@ export function birds(gltf, { calm, inPlace, grid }) {
         b.flick = Math.max(0, b.flick - dt * 4);
         b.yaw += ((peck ? 0 : b.lookYaw) - b.yaw) * quick;
         b.nod += ((peck ? 0.5 : b.lookNod) - b.nod) * quick;
-        b.tail = Math.sin(b.flick * Math.PI * 2) * 0.35 + Math.sin(t * 2.3 + b.i) * 0.03;
+        b.tail = Math.sin(b.flick * Math.PI * 2) * 0.35 + Math.sin(t * 2.3 + b.nth) * 0.03;
         b.tilt += (peck * 0.95 - b.tilt) * (still ? 1 : 1 - Math.exp(-dt * 26));
       }
       p[j] = b.yaw; p[j + 1] = b.nod; p[j + 2] = b.tail;
       o.position.copy(b.at);
       o.rotation.set(b.tilt, b.turn, 0, 'YXZ');
-      const breath = 1 + Math.sin(t * 5 + b.i) * 0.008;
+      const breath = 1 + Math.sin(t * 5 + b.nth) * 0.008;
       o.scale.set(SIZE * breath, SIZE, SIZE * breath);
       if (b.away < b.back + IN) o.scale.multiplyScalar(b.away < b.back ? clamp((FAR - b.away) * 3, 0.0001, 1) : clamp((b.away - b.back) * 2.5, 0.0001, 1));
       o.updateMatrix();
-      small.m.setMatrixAt(b.i, o.matrix);
+      b.f.m.setMatrixAt(b.i, o.matrix);
     }
+    for (const [id, f] of flocks) room(f.m.boundingSphere, id);
     /* the cranes: a wedge, each a beat behind the one before, and now and then all of them gliding */
     const angle = ((t * 0.0095) % 1) * Math.PI * 2 - 1.2;
     for (let i = 0; i < FLOCK; i++) {
@@ -282,7 +306,7 @@ export function birds(gltf, { calm, inPlace, grid }) {
       const glide = clamp((Math.sin(t * 0.55 - row * 0.35) - 0.35) * 3, 0, 1);
       beat(high.fly.array, i, t * 8.2 - row * 0.9 + (i % 2) * 0.3, 1, 0.52 * (1 - glide * 0.93), 0);
     }
-    for (const s of [small, high]) s.m.instanceMatrix.needsUpdate = s.fly.needsUpdate = s.pose.needsUpdate = true;
+    for (const s of [...flocks.values(), high]) s.m.instanceMatrix.needsUpdate = s.fly.needsUpdate = s.pose.needsUpdate = true;
   }
   return { group, update, list, ways, scare, along };
 }

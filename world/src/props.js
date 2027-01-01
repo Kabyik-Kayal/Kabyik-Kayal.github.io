@@ -225,7 +225,7 @@ export function props(gltf, anchors, detail = 1) {
     const x = pathX(z) + (T() - 0.5) * 0.75, s = 0.62 + T() * 0.5;
     if (!within(x, z, 0.2)) flags.push(put('flag', x, z + (T() - 0.5) * 0.25, { y: height(x, z) + 0.015, ry: T() * 6.3, s }));
   }
-  if (small) {   /* laid in one go: a phone is slow at being told of one thing after another */
+  {   /* laid in one go: the browser is slow at being told of one thing after another */
     const all = new THREE.InstancedMesh(flags[0].geometry, paintMat, flags.length);
     flags.forEach((m, i) => { m.updateMatrix(); all.setMatrixAt(i, m.matrix); group.remove(m); });
     group.add(all);
@@ -261,16 +261,20 @@ export function props(gltf, anchors, detail = 1) {
 
   const o = new THREE.Object3D();
   for (let k = 0; k < 4; k++) {
-    const list = stones.filter((_, i) => i % 4 === k);
+    /* stretch by stretch along the stream, so those out of sight cost nothing */
+    const all = stones.filter((_, i) => i % 4 === k).map((s) => [...s, (R() - 0.5) * 0.3, R() * 6.3, (R() - 0.5) * 0.3]), stretch = (s) => Math.floor(s[2] / 16);
+    for (const part of new Set(all.map(stretch))) {
+    const list = all.filter((s) => stretch(s) === part);
     const inst = new THREE.InstancedMesh(mesh(gltf, `rock_${k}`, paintMat).geometry, paintMat, list.length);
-    list.forEach(([x, y, z, s], i) => {
+    list.forEach(([x, y, z, s, a, b, c], i) => {
       o.position.set(x, y, z);
       o.scale.setScalar(s);
-      o.rotation.set((R() - 0.5) * 0.3, R() * 6.3, (R() - 0.5) * 0.3);
+      o.rotation.set(a, b, c);
       o.updateMatrix();
       inst.setMatrixAt(i, o.matrix);
     });
     group.add(inst);
+    }
   }
 
   /* each place has its own tree behind it, clear of the view in */

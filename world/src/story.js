@@ -449,7 +449,7 @@ export function story(stops, post, gltf) {
         shapeOf = card(p.w, p.h, r);
         front(shapeOf, face(skins[SKIN[p.kind]], lit), p.w, p.h, 1);
         const rim = front(card(p.w, p.h, r, true), mats.edge, p.w + 1.6, p.h + 1.6, 2, -1.4);
-        if (small && p.hang) fine.push(rim);
+        if (p.hang) fine.push(rim);
         z = 1;
       } else if (p.kind === 'marquee') {
         front(BOX, mats.marquee, p.w, p.h, 10);

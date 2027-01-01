@@ -259,6 +259,27 @@ export function material(vertexShader, fragmentShader, uniforms = {}, extra = {}
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader, fragmentShader, ...extra });
 }
 
+/* a wide stretch of land as many small ones (across by along, counted in the grid it was made of), so that only what is in
+   sight has to be drawn. cell(i): which stretch a triangle belongs to, from its first corner */
+export function parted(geometry, mat, cell) {
+  const idx = geometry.index.array, p = geometry.attributes.position, lists = new Map(), group = new THREE.Group(), v = new THREE.Vector3();
+  for (let i = 0; i < idx.length; i += 3) {
+    const k = cell(Math.min(idx[i], idx[i + 1], idx[i + 2]));
+    let list = lists.get(k);
+    if (!list) lists.set(k, (list = []));
+    list.push(idx[i], idx[i + 1], idx[i + 2]);
+  }
+  for (const list of lists.values()) {
+    const g = new THREE.BufferGeometry(), box = new THREE.Box3();
+    for (const name of Object.keys(geometry.attributes)) g.setAttribute(name, geometry.attributes[name]);
+    g.setIndex(list);
+    for (const i of list) box.expandByPoint(v.fromBufferAttribute(p, i));
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    group.add(new THREE.Mesh(g, mat));
+  }
+  return group;
+}
+
 /* where a place stands: its own height if it has one (the mill and jetty stand in the water), else the ground's */
 export const footing = (s) => s.y ?? height(s.x, s.z);
 

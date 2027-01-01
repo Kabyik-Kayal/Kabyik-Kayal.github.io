@@ -435,7 +435,7 @@ async function start() {
   gouache(renderer);
   drifts(renderer);
   const woods = woodland();
-  add(ground(), 2).renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
+  for (const part of add(ground(), 2).children) part.renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
   add(sky(), 2).renderOrder = 5;
   await rest();
   add(await massif(), 2, 2);
@@ -487,6 +487,7 @@ async function start() {
     const own = thing.children[0]?.boundingSphere, ball = own ? own.clone() : new THREE.Box3().setFromObject(thing).getBoundingSphere(new THREE.Sphere());   /* a tree's leaves already know theirs */
     return { thing, ball };
   });
+  things.group.traverse((thing) => { if (thing.userData.ball) mirrored.push({ thing, ball: thing.userData.ball }); });
   /* the opening page never stops for the shaders: the last of them are waited for here */
   compile();
   const begun = performance.now();

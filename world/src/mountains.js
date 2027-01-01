@@ -1,6 +1,6 @@
 /* Far country: eroded ranges baked by blender/erode.mjs and painted in flat planes, and a wooded ridge in front. */
 import * as THREE from 'three';
-import { material, rng, smooth, small, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
+import { material, parted, rng, smooth, small, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
 
 /* gradient noise, smoother than value noise so ridges do not follow the grid */
 const perm = new Uint8Array(512);
@@ -107,7 +107,7 @@ export async function massif() {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setIndex(idx);
 
-  const mesh = new THREE.Mesh(geo, material(
+  return parted(geo, material(
     `out vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`,
     `uniform sampler2D uData; in vec3 vW; out vec4 o;
     ${NOISE_GLSL}
@@ -157,9 +157,7 @@ export async function massif() {
       col = mix(col, vec3(.46,.67,.86), .10 + .46*far);
       col = mix(col, mix(vec3(.70,.84,.93), vec3(.88,.92,.90), 1.-far), .80*exp(-max(h-2.,0.)/15.));
       o = vec4(col, 0.);
-    }`, { uData: { value: tex } }, { side: THREE.DoubleSide }));
-  mesh.frustumCulled = false;
-  return mesh;
+    }`, { uData: { value: tex } }, { side: THREE.DoubleSide }), (i) => Math.floor((i % (cols + 1)) / (cols / 10)) + 100 * Math.floor(Math.floor(i / (cols + 1)) / (rows / 2)));
 }
 
 export function forestHeight(x, z) {
