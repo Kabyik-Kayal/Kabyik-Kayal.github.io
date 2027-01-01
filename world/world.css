@@ -365,3 +365,5 @@ html.world:not(.plain) .hangs > * { pointer-events: auto; }
 }
 /* an upright phone holds the book small: its words fill more of the page */
 @media (max-width: 600px) and (max-aspect-ratio: 9/10) { html.world:not(.plain) .leaf p { font-size: 1.34em; } }
+/* and on a short screen the letter has fewer lines, so that its seal still fits on the sheet */
+@media (pointer: coarse) and (max-height: 500px) { html.world:not(.plain) [data-surface] textarea { height: 14em; } }
