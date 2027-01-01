@@ -280,7 +280,7 @@ const skinMaterial = (uniforms) => material(`in vec3 aRest; in vec4 aBone, aWeig
 
 /* one lock: rooted in the skin, springing up, bowed over, and pulled about at its tip */
 const furMaterial = (uniforms) => material(`in vec3 aRoot, aRest, aNorm, aDir; in vec4 aLook, aBone, aWeight;
-  uniform vec3 uSun, uBlow; uniform float uTime, uFloor; uniform vec4 uStroke[6]; uniform vec3 uPush[6];
+  uniform vec3 uSun, uBlow; uniform float uTime, uFloor, uDot; uniform vec4 uStroke[6]; uniform vec3 uPush[6];
   out vec3 vW, vN, vT, vS, vRest, vCol; out vec2 vSelf, vAt; out float vTone;
   ${POSED}${NOISE_GLSL}${COAT}
   void main(){
@@ -288,7 +288,7 @@ const furMaterial = (uniforms) => material(`in vec3 aRoot, aRest, aNorm, aDir; i
     vec3 root = (m*vec4(aRoot,1.)).xyz, N = normalize(mat3(m)*aNorm), D = normalize(mat3(m)*aDir);
     float long_ = length(aDir)*uSize, wide = aLook.x*uSize, kind = aLook.w, far = distance(cameraPosition, root), v = position.y;
     /* from further off: fewer, broader locks, so none is ever finer than the picture can hold */
-    float want = max(wide, far*.00105*(kind > .5 ? .9 : 2.1)), fewer = want/wide, keep = 1.28*pow(fewer, -1.45);
+    float want = max(wide, far*uDot*.00105*(kind > .5 ? .9 : 2.1)), fewer = want/wide, keep = 1.28*pow(fewer, -1.45);
     float show = kind > .5 ? (kind > 1.5 ? 1. : smoothstep(8.,5.,far)) : smoothstep(keep, keep*.78, aLook.z);
     long_ *= kind > .5 ? 1. : min(1.5, sqrt(fewer));
     float soft = kind > 1.5 ? 0. : kind > .5 ? .35 : smoothstep(.010,.085,length(aDir));
@@ -479,7 +479,7 @@ export function makeFox(data, { calm, small }) {
   const ball = new THREE.Sphere(), pelt = new THREE.Mesh(lock, furMaterial(uniforms));   /* ball: the room it takes up, with its brush flying */
   for (const m of [new THREE.Mesh(skin, skinMaterial(uniforms)), pelt]) { m.boundingSphere = ball; coat.add(m); }
   pelt.onBeforeRender = (_, __, camera) => {
-    const off = (Math.max(0, camera.position.distanceTo(ball.center) - ball.radius) / uniforms.uSize.value) * 0.999;
+    const off = (Math.max(0, camera.position.distanceTo(ball.center) - ball.radius) / uniforms.uSize.value) * U.uDot.value * 0.999;
     let lo = 0, hi = sown.n;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (sown.far[mid] > off) lo = mid + 1; else hi = mid; }
     lock.instanceCount = camera.position.y < 0 ? lo >> 1 : lo;   /* the water shows no single hair */

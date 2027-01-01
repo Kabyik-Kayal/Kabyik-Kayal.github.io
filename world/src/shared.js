@@ -7,7 +7,7 @@ export const small = !!window.phone;
 
 export const SUN = new THREE.Vector3(-0.58, 0.60, 0.46).normalize();
 export const U = {
-  uTime: { value: 0 },
+  uTime: { value: 0 }, uDot: { value: 1 },   /* uDot: how much larger than usual a painted dot is, where a slow card paints fewer (main.js) */
   uSun: { value: SUN },
   uShadow: { value: null }, uShadowR: { value: null },   /* the second: how near and how far the shadow picture reaches round each spot (main.js) */
   uGouache: { value: null }, uSky: { value: null }, uGround: { value: null }, uLand: { value: null }, uSkyOn: { value: 0 },   /* see gouache.js */

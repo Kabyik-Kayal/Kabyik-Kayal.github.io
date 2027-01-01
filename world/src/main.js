@@ -7,7 +7,7 @@ import { U, SUN, SKY_BOX, material, cut, small } from './shared.js';
 import { ground, sky, woodland } from './land.js';
 import { massif, forestRidge } from './mountains.js';
 import { clouds, skyName } from './clouds.js';
-import { farTrees, focus } from './foliage.js';
+import { farTrees, focus, lean } from './foliage.js';
 import { props } from './props.js';
 import { grass, tufts, flowers, petals } from './life.js';
 import { butterflies } from './butterflies.js';
@@ -23,7 +23,7 @@ const root = document.documentElement, valley = window.valley;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MAX_PIXELS = small ? 1280 * 720 : 1924 * 1084, DETAIL = small ? 0.6 : 1;
 let scale = 1;   /* lowered if this device cannot keep up */
-const least = small ? 0.64 : 0.8;
+const least = small ? 0.64 : 0.65;   /* with growMat as sharp as 0.8 was without it */
 const query = new URLSearchParams(location.search);
 const still = query.has('still');
 
@@ -72,7 +72,7 @@ mirrorCam.layers.enable(2);
 const post = new THREE.Scene();
 const postCam = new THREE.Camera();
 const half = (type) => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type });
-const shadeTarget = half(), shadeSoft = half(), glowA = half(), glowB = half(), inkTarget = half();
+const shadeTarget = half(), shadeSoft = half(), glowA = half(), glowB = half(), inkTarget = half(), evenTarget = half();
 const uRes = { value: new THREE.Vector2() }, uNear = { value: camera.near }, uFar = { value: camera.far }, uDepth = { value: sceneTarget.depthTexture }, uColor = { value: sceneTarget.texture };
 const uLens = { value: new THREE.Vector2() };   /* turns a screen place and a depth into a place before the camera */
 const DEPTH = `uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNear, uFar; in vec2 vUv; out vec4 o;
@@ -148,6 +148,33 @@ const lastMat = pass(`uniform sampler2D uFrom; uniform vec2 uRes; in vec2 vUv; o
     float l = L(B);
     o = vec4(l < lo || l > hi ? A : B, 1.);
   }`, { uFrom: { value: inkTarget.texture } });
+/* Where fewer dots are painted than the screen has, they are drawn out along the edges they belong to, not simply blurred.
+   After "Edge Adaptive Spatial Upsampling" in AMD's FidelityFX Super Resolution 1 (MIT licence) */
+const growMat = pass(`uniform sampler2D uFrom; uniform vec2 uRes; in vec2 vUv; out vec4 o;
+  float L(vec3 c){ return c.g + .5*(c.r + c.b); }
+  void way(inout vec2 dir, inout float len, float w, float a, float b, float c, float d, float e){
+    vec2 D = vec2(d-b, e-a), m = max(abs(vec2(d-c, e-c)), abs(vec2(c-b, c-a))), l = clamp(abs(D)/max(m, 1e-5), 0., 1.);
+    dir += D*w; len += dot(l, l)*w; }
+  vec3 sum = vec3(0.); float all = 0.;
+  void add(vec2 off, vec2 dir, vec2 len, float lob, float clp, vec3 c){
+    vec2 v = vec2(dot(off, dir), dot(off, vec2(-dir.y, dir.x)))*len; float d = min(dot(v,v), clp), B = .4*d - 1., A = lob*d - 1.;
+    float w = (1.5625*B*B - .5625)*A*A; sum += c*w; all += w; }
+  void main(){
+    vec2 p = vUv*uRes - .5, f0 = floor(p); p -= f0; ivec2 i = ivec2(f0), hi = ivec2(uRes) - 1;
+    #define T(x,y) texelFetch(uFrom, clamp(i + ivec2(x,y), ivec2(0), hi), 0).rgb
+    vec3 b = T(0,-1), c = T(1,-1), e = T(-1,0), f = T(0,0), g = T(1,0), h = T(2,0), q = T(-1,1), j = T(0,1), k = T(1,1), l = T(2,1), n = T(0,2), m = T(1,2);
+    float bL = L(b), cL = L(c), eL = L(e), fL = L(f), gL = L(g), hL = L(h), qL = L(q), jL = L(j), kL = L(k), lL = L(l), nL = L(n), mL = L(m);
+    vec2 dir = vec2(0.); float len = 0.;
+    way(dir, len, (1.-p.x)*(1.-p.y), bL, eL, fL, gL, jL); way(dir, len, p.x*(1.-p.y), cL, fL, gL, hL, kL);
+    way(dir, len, (1.-p.x)*p.y, fL, qL, jL, kL, nL); way(dir, len, p.x*p.y, gL, jL, kL, lL, mL);
+    float r = dot(dir, dir); dir = r < 3e-5 ? vec2(1., 0.) : dir*inversesqrt(r);
+    len *= .5; len *= len;
+    vec2 s = vec2(1. + (1./max(abs(dir.x), abs(dir.y)) - 1.)*len, 1. - .5*len); float lob = .5 - .29*len, clp = 1./lob;
+    add(vec2(0,-1)-p, dir, s, lob, clp, b); add(vec2(1,-1)-p, dir, s, lob, clp, c); add(vec2(-1,1)-p, dir, s, lob, clp, q); add(vec2(0,1)-p, dir, s, lob, clp, j);
+    add(-p, dir, s, lob, clp, f); add(vec2(-1,0)-p, dir, s, lob, clp, e); add(vec2(1,1)-p, dir, s, lob, clp, k); add(vec2(2,1)-p, dir, s, lob, clp, l);
+    add(vec2(2,0)-p, dir, s, lob, clp, h); add(vec2(1,0)-p, dir, s, lob, clp, g); add(vec2(1,2)-p, dir, s, lob, clp, m); add(vec2(0,2)-p, dir, s, lob, clp, n);
+    o = vec4(clamp(sum/all, min(min(f,g), min(j,k)), max(max(f,g), max(j,k))), 1.);
+  }`, { uFrom: { value: evenTarget.texture } });
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), inkMat);
 quad.frustumCulled = false;
 post.add(quad);
@@ -169,7 +196,8 @@ function finish() {
     run(blurMat, glowA);
   }
   run(inkMat, inkTarget);
-  run(lastMat, null);
+  run(lastMat, grown ? evenTarget : null);
+  if (grown) run(growMat, null);
 }
 
 const vec = (a) => new THREE.Vector3(...a);
@@ -256,21 +284,27 @@ function aloft(out, turn, k) {
   return e;
 }
 
+let grown = false;   /* the canvas has more dots than are painted */
 let title = null, tale = null, things = null;   /* the portfolio's words in the valley, and what can be touched there */
 const measured = () => {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-  return [w, h, Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (w * h))) * scale];
+  return [w, h, Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (w * h))), scale];
 };
 let size = [];
 function resize() {
-  const [w, h, ratio] = (size = measured());
-  renderer.setPixelRatio(ratio);
+  const [w, h, full] = (size = measured()), ratio = full * scale;
+  /* a large screen gets a canvas as fine as it is, up to this; only the painting stays within MAX_PIXELS */
+  const fine = small ? ratio : Math.max(full, lean.on ? 0 : Math.min(devicePixelRatio || 1, Math.sqrt(3.7e6 / (w * h))));
+  grown = fine > ratio * 1.001;
+  renderer.setPixelRatio(fine);
   renderer.setSize(w, h, false);
   const W = Math.floor(w * ratio), H = Math.floor(h * ratio);
   sceneTarget.setSize(W, H);
   mirrorTarget.setSize(Math.ceil(W * 0.45), Math.ceil(H * 0.45));
   uRes.value.set(W, H);
+  U.uDot.value = small ? 1 : 1 / scale;
   inkTarget.setSize(W, H);
+  evenTarget.setSize(grown ? W : 4, grown ? H : 4);
   for (const t of [shadeTarget, shadeSoft]) t.setSize(W >> 1, H >> 1);
   for (const t of [glowA, glowB]) t.setSize(W >> 2, H >> 2);
   softMat.uniforms.uStep.value.set(2 / W, 2 / H);
@@ -316,8 +350,8 @@ function draw(t) {
   tale?.update(progress, t, camera, calm.matches);
   scene.updateMatrixWorld();   /* once for all that is drawn now */
   scene.matrixWorldAutoUpdate = false;
-  /* the reflection is taken every other time; the water knows where it was taken from, so it still lies in place */
-  if ((still || missed || (turns++ & 1) === 0) && !(missed = !reflect())) {
+  /* the reflection is taken every other time (every third on a slow card); the water knows where it was taken from, so it still lies in place */
+  if ((still || missed || turns++ % (lean.on ? 3 : 2) === 0) && !(missed = !reflect())) {
     U.uClipY.value = -0.03;
     if (cut.ready) gl.enable(CUT);
     renderer.setRenderTarget(mirrorTarget);
@@ -335,7 +369,9 @@ function draw(t) {
   finish();
   camera.layers.set(3);
   renderer.autoClear = false;
+  renderer.getDrawingBufferSize(uRes.value);
   renderer.render(scene, camera);
+  uRes.value.set(sceneTarget.width, sceneTarget.height);
   renderer.autoClear = true;
   camera.layers.enableAll();
   camera.layers.disable(3);
@@ -347,7 +383,7 @@ function gpuClock() {
   const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), waiting = [];
   const c = {
     /* standing and walking are timed apart: a card that is mostly resting runs at a lower speed and seems slower than it is */
-    cost: 9, stride: 9, walking: false,
+    cost: 9, stride: 9, walking: false, reads: !!ext,
     begin() { if (ext && waiting.length < 4) { c.open = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, c.open); } },
     end() { if (c.open) { gl.endQuery(ext.TIME_ELAPSED_EXT); waiting.push(c.open); c.open = null; } },
     read() {
@@ -364,6 +400,42 @@ function gpuClock() {
     },
   };
   return c;
+}
+
+/* One step easier for a card that cannot keep up, what nobody sees first: plain shapes for small leaves sooner, then fewer
+   dots, drawn out along the edges again (growMat). false: there is no easier step */
+let enough = false;   /* fewer dots were found to be no help */
+function lighter() {
+  if (!small && !lean.on) { lean.on = true; return true; }
+  if (enough || scale <= least) return false;
+  scale = Math.max(least, scale * 0.9);
+  if (!small && scale < 0.75 && sceneTarget.samples > 2) { sceneTarget.samples = 2; sceneTarget.dispose(); }
+  resize();
+  return true;
+}
+
+/* How easy it must be made for this card is found out before the valley opens, not while you walk in */
+async function fit() {
+  const look = async () => {   /* the best of a few pictures: a card that rested is slow at first */
+    let best = 1e9;
+    for (let i = 0; i < 3 && best > 20; i++) {   /* a few at a time: only one of them takes the reflection */
+      const t0 = performance.now(), t = calm.matches ? 6 : t0 / 1000, n = lean.on ? 3 : 2;
+      for (let k = 0; k < n; k++) draw(t);
+      await finished();
+      best = Math.min(best, (performance.now() - t0) / n);
+    }
+    return best;
+  };
+  let took = await look();
+  while (took > 29) {
+    const was = scale;
+    if (!lighter()) break;
+    const now = await look();
+    if (was !== scale && now > took * 0.96) { scale = was; enough = true; resize(); break; }   /* something else holds it up */
+    took = now;
+  }
+  window.valleyFit = [scale, lean.on, Math.round(took)];   /* for looking into how a slow device was treated */
+  return took;
 }
 
 /* resolves when the card has finished the work queued so far */
@@ -432,7 +504,7 @@ async function start() {
   ]);
   coming.catch(() => {});   /* heard of below, where it is waited for */
   /* the land needs nothing of what is still on its way, so it is laid out meanwhile */
-  for (const [mat, to] of [[shadeMat, sceneTarget], [softMat, sceneTarget], [brightMat, sceneTarget], [blurMat, sceneTarget], [inkMat, sceneTarget], [lastMat, null]]) { quad.material = mat; renderer.setRenderTarget(to); renderer.compile(post, postCam); }
+  for (const [mat, to] of [[shadeMat, sceneTarget], [softMat, sceneTarget], [brightMat, sceneTarget], [blurMat, sceneTarget], [inkMat, sceneTarget], [lastMat, null], ...(small ? [] : [[growMat, null]])]) { quad.material = mat; renderer.setRenderTarget(to); renderer.compile(post, postCam); }
   gouache(renderer);
   drifts(renderer);
   const woods = woodland();
@@ -528,6 +600,7 @@ async function start() {
       for (let i = 0, n = Math.round(seconds / step); i < n; i++) { place(p); U.uTime.value = t + i * step; things.update(p, t + i * step, camera, innerWidth, innerHeight); }
       return window.show(p, t + seconds);
     };
+    window.valleyScale = (v, plain = false) => { scale = v; lean.on = plain; resize(); };
     window.valleyPace = (v) => { pace = v; };
     window.valleyArrive = (v) => { arrive = v; };
     window.valleyScene = scene;
@@ -558,7 +631,8 @@ async function start() {
   valley.listeners.push(() => (dirty = true));
   valley.poke = () => (dirty = true);
   progress = valley.stop;
-  let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, speed = 0, slow = 0, late = false, flown = null, even = false, work = 4;   /* even: a phone that cannot walk at 60 a second keeps an even 30 */
+  let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, speed = 0, slow = 0, late = false, flown = null, even = false, work = 4;   /* even: a device that cannot walk at 60 a second keeps an even 30 */
+  let rested = 0, raised = 0;
   const beats = [];
   const clock = gpuClock();
   const loop = (now) => {
@@ -588,7 +662,7 @@ async function start() {
     if (walking !== clock.walking) { clock.walking = walking; if (walking) clock.stride = Math.min(clock.stride, 11); }
     const gap = (walking ? clock.stride < 13 && !even : clock.cost < 5.5) ? 1000 / 60 : 1000 / 30;
     if (++ticks < Math.round(gap / beat)) return;
-    if (flown && gl.clientWaitSync(flown, 0, 0) === gl.TIMEOUT_EXPIRED) { late = window.drawn > 90 && (small || gap > 20); return; }   /* still busy with the last one */
+    if (flown && gl.clientWaitSync(flown, 0, 0) === gl.TIMEOUT_EXPIRED) { late = window.drawn > 90; return; }   /* still busy with the last one */
     if (calm.matches) {
       /* reduced motion: hold still, and repaint only when the reader has moved */
       if (!dirty) return;
@@ -624,9 +698,13 @@ async function start() {
     window.valleyAt = progress;
     slow = Math.max(0, slow + (late ? 1 : -0.5));   /* counted once a picture, so one long pause is not taken for a slow card */
     late = false;
-    if (small && !even && gap < 20 && (slow > 12 || (work > 12 && window.drawn > 90))) { even = true; slow = 0; }
-    /* a softer picture only for a card that cannot keep up 30 a second */
-    if ((slow > 30 || clock.cost > 30) && scale > least) { scale = Math.max(least, scale * 0.9); slow = 0; clock.cost = 8; resize(); }
+    if (!even && gap < 20 && (slow > (small ? 12 : 20) || (work > 12 && window.drawn > 90))) { even = true; slow = 0; }
+    /* a softer picture only for a card that cannot keep up 30 a second, and never softer than helps; fuller again once it can */
+    if ((slow > 30 || clock.cost > 30) && lighter()) { slow = 0; clock.cost = clock.stride = 9; rested = 0; }
+    else if (scale < 1 && clock.reads) {
+      rested = Math.max(clock.cost, clock.stride) < 13 ? rested + 1 : 0;
+      if (rested > 240 && raised < 4) { raised++; rested = 0; scale = scale > 0.89 ? 1 : scale / 0.9; if (scale > 0.75 && sceneTarget.samples < 4) { sceneTarget.samples = 4; sceneTarget.dispose(); } resize(); }
+    }
   };
   /* the first pictures build the shaders, out of sight; then the painting comes alive and you walk in */
   arrive = calm.matches || valley.stop > 0.3 ? 0 : 1;
@@ -637,6 +715,7 @@ async function start() {
     progress = first;
   }
   for (let i = 0; i < 2; i++) { draw(calm.matches ? 6 : performance.now() / 1000); await finished(); }
+  if (!small) even = (await fit()) > 18 && !clock.reads;
   const opened = performance.now();
   requestAnimationFrame(loop);
   valley.opened?.();

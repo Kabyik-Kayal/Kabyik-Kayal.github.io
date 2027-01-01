@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { small, material, height, shore, rng, fbm, pathX, pathDist, within, HOUSE, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
 import { onPath } from './props.js';
 
-const WIND = `uniform float uTime;
+const WIND = `uniform float uTime, uDot;
 float gustAt(vec2 p){ return fbm(p*.13 - uTime*vec2(.45,.2)); }
 uniform vec4 uTouch[2]; uniform vec3 uBlow;
 vec2 blown(vec2 p){ return uBlow.xy*uBlow.z*(.36 + .22*sin(dot(p,uBlow.xy)*.8 - uTime*6.5 + sin(p.x*.7)) ); }
@@ -116,7 +116,7 @@ export function grass(density = 1) {
        vec2 lean = vec2(cos(a*3.), sin(a*3.))*.32 + vec2(1.,.45)*bend + parted(aRoot.xz)*1.5;
        float away = distance(cameraPosition, aRoot), calm = smoothstep(7.,30.,away);
        /* never thinner than a dot of the screen, or far blades break up into specks */
-       vec3 p = aRoot + side*sign(position.x)*max(abs(position.x)*aPar.y, step(.001,abs(position.x))*away*.00062) + vec3(0.,t*aPar.x,0.);
+       vec3 p = aRoot + side*sign(position.x)*max(abs(position.x)*aPar.y, step(.001,abs(position.x))*away*.00062*uDot) + vec3(0.,t*aPar.x,0.);
        vStill = p;
        p.xz += lean*t*t*aPar.x;
        p.y -= dot(lean,lean)*t*t*aPar.x*.22;
