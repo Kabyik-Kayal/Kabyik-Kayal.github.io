@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 THREE.ColorManagement.enabled = false; // colours are authored as they appear on screen
 
+/* a phone or a tablet (index.html): lighter shapes and files, chosen so that its screen shows no difference */
+export const small = !!window.phone;
+
 export const SUN = new THREE.Vector3(-0.58, 0.60, 0.46).normalize();
 export const U = {
   uTime: { value: 0 },

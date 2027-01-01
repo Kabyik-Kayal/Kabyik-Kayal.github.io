@@ -1,6 +1,6 @@
 /* Far country: eroded ranges baked by blender/erode.mjs and painted in flat planes, and a wooded ridge in front. */
 import * as THREE from 'three';
-import { material, rng, smooth, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
+import { material, rng, smooth, small, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
 
 /* gradient noise, smoother than value noise so ridges do not follow the grid */
 const perm = new Uint8Array(512);
@@ -69,7 +69,7 @@ void main(){ vW = position; vN = normal; vH = aHollow; gl_Position = projectionM
 const W = 761, H = 321, CELL = 2, X0 = -760, Z0 = -880;
 
 export async function massif() {
-  const res = await fetch(new URL('../assets/range.bin.gz', import.meta.url));
+  const res = await fetch(new URL(`../assets/range${small ? '-small' : ''}.bin.gz`, import.meta.url));
   if (!res.ok) throw new Error('range ' + res.status);
   let bytes = await res.arrayBuffer();   /* not blob(): Chrome loses that one when the file was sent for early and is still coming */
   const magic = new Uint8Array(bytes, 0, 2);
@@ -91,10 +91,10 @@ export async function massif() {
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
 
-  const cols = W - 1, rows = (H - 1) / 2;
+  const wide = small ? 2 : 1, cols = (W - 1) / wide, rows = (H - 1) / 2;
   const pos = new Float32Array((cols + 1) * (rows + 1) * 3), idx = [];
   for (let j = 0; j <= rows; j++) {
-    for (let i = 0; i <= cols; i++) pos.set([X0 + i * CELL, h(i, j * 2), Z0 + j * 2 * CELL], (j * (cols + 1) + i) * 3);
+    for (let i = 0; i <= cols; i++) pos.set([X0 + i * wide * CELL, h(i * wide, j * 2), Z0 + j * 2 * CELL], (j * (cols + 1) + i) * 3);
   }
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {

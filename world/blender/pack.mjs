@@ -3,15 +3,21 @@
    rounding had already flattened to a line, which are never drawn, are left out. Each mesh is read back and checked.
    Of triangles that lie in the same place only the last, the one that shows, is kept.
    Only what one sees through stays as it was: there the order decides which side is painted over which.
-   Run: npm install --no-save draco3dgltf, then node world/blender/pack.mjs [in.glb out.glb] */
+   Run: npm install --no-save draco3dgltf, then node world/blender/pack.mjs [in.glb out.glb]
+   For phones, a lighter copy in which nothing has moved further than a dot of their screens:
+   npm install --no-save draco3dgltf meshoptimizer, then node world/blender/pack.mjs world/assets/world.glb world/assets/world-small.glb --small */
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import draco3d from 'draco3dgltf';
 
-const home = fileURLToPath(new URL('../assets/world.glb', import.meta.url)), [from = home, to = from] = process.argv.slice(2);
+const args = process.argv.slice(2), small = args.includes('--small');
+const home = fileURLToPath(new URL('../assets/world.glb', import.meta.url)), [from = home, to = from] = args.filter((a) => a !== '--small');
+if (small && from === to) throw new Error('the small copy needs a name of its own');
+const { MeshoptSimplifier: simplifier } = small ? await import('meshoptimizer') : {};
+await simplifier?.ready;
 const reader = await draco3d.createDecoderModule(), writer = await draco3d.createEncoderModule();
 const CLEAR = ['chime_glass'];
-const BITS = { POSITION: 14, NORMAL: 10, COLOR: 10, TEX_COORD: 14 };   /* as in build.py */
+const BITS = small ? { POSITION: 13, NORMAL: 8, COLOR: 8, TEX_COORD: 12 } : { POSITION: 14, NORMAL: 10, COLOR: 10, TEX_COORD: 14 };   /* the large ones as in build.py */
 const kind = (name) => (name.startsWith('TEXCOORD') ? 'TEX_COORD' : name.replace(/_\d$/, ''));
 
 function unpack(data, names) {
@@ -41,6 +47,31 @@ function bare(m) {
   for (let f = 0; f < m.faces; f++) last.set(spot(f), f);
   for (let f = 0; f < m.faces; f++) if (last.get(spot(f)) === f) index.push(...m.index.subarray(f * 3, f * 3 + 3));
   return { ...m, faces: index.length / 3, index: new Uint32Array(index) };
+}
+
+/* fewer triangles where the eye cannot tell: how far anything may move, in metres, and what a change of its light, colour
+   and grain counts for. TEXCOORD_1 says what a piece is made of, and that is never mixed */
+const FAR = { arbor: 0.0005, cottage: 0.014, bridge: 0.008, fence: 0.009, flume: 0.008, toro: 0.007, tree_broad: 0.009, tree_blossom_a: 0.008, tree_blossom_b: 0.008 }, WORTH = { NORMAL: 0.03, COLOR: 0.03, TEXCOORD_0: 0.05, TEXCOORD_1: 20 };
+function lighter(m, name) {
+  const P = m.parts.find((p) => p.name === 'POSITION').values, others = m.parts.filter((p) => p.name !== 'POSITION'), wide = others.reduce((n, p) => n + p.size, 0);
+  const box = [0, 1, 2].map((k) => { let lo = 1e9, hi = -1e9; for (let i = k; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } return hi - lo; });
+  const limit = FAR[name] || Math.min(0.0045, Math.max(...box) * 0.004), scale = simplifier.getScale(P, 3), all = new Float32Array(m.points * wide), worth = [];
+  let at = 0;
+  for (const { name: kind, size, values } of others) {
+    for (let k = 0; k < size; k++) { for (let i = 0; i < m.points; i++) all[i * wide + at + k] = values[i * size + k]; worth.push((WORTH[kind] ?? WORTH[kind.replace(/_\d$/, '')]) / scale); }
+    at += size;
+  }
+  /* where two sides meet at a sharp edge, or two materials, the edge stays what it is */
+  const same = simplifier.generatePositionRemap(P, 3), N = m.parts.find((p) => p.name === 'NORMAL').values, what = m.parts.find((p) => p.name === 'TEXCOORD_1')?.values, keep = new Uint8Array(m.points), sharp = new Set();
+  for (let i = 0; i < m.points; i++) {
+    const j = same[i];
+    if (N[i * 3] * N[j * 3] + N[i * 3 + 1] * N[j * 3 + 1] + N[i * 3 + 2] * N[j * 3 + 2] < 0.8 || (what && Math.hypot(what[i * 2] - what[j * 2], what[i * 2 + 1] - what[j * 2 + 1]) > 0.002)) sharp.add(j);
+  }
+  if (!(FAR[name] > 0.01)) for (let i = 0; i < m.points; i++) if (sharp.has(same[i])) keep[i] = 2;
+  const [left] = simplifier.simplifyWithAttributes(m.index, P, 3, all, wide, worth, keep, 0, limit, ['ErrorAbsolute', 'Permissive']);
+  const index = left.slice(), [now, points] = simplifier.compactMesh(index), parts = m.parts.map((p) => ({ ...p, values: new Float32Array(points * p.size) }));
+  for (let i = 0; i < m.points; i++) if (now[i] !== 0xffffffff) m.parts.forEach((p, n) => { for (let k = 0; k < p.size; k++) parts[n].values[now[i] * p.size + k] = p.values[i * p.size + k]; });
+  return { faces: index.length / 3, points, index, parts };
 }
 
 function pack({ faces, points, index, parts }) {
@@ -91,8 +122,9 @@ for (const mesh of json.meshes) for (const part of mesh.primitives) {
   const how = part.extensions.KHR_draco_mesh_compression, view = json.bufferViews[how.bufferView], start = view.byteOffset || 0;
   let data = body.subarray(start, start + view.byteLength);
   if (!CLEAR.includes(mesh.name)) {
-    const was = bare(unpack(data, how.attributes)), packed = pack(was), now = unpack(packed.data, packed.names);
-    for (const [k, v] of Object.entries(moved(was, now))) worst[k] = Math.max(worst[k] || 0, v);
+    const full = bare(unpack(data, how.attributes)), was = small ? lighter(full, mesh.name) : full, packed = pack(was), now = unpack(packed.data, packed.names);
+    if (small) { json.accessors[part.indices].count = now.faces * 3; if (full.faces > 1000) console.log(mesh.name, full.faces, '->', now.faces, Math.round(packed.data.length / 1024), 'KB'); }
+    else for (const [k, v] of Object.entries(moved(was, now))) worst[k] = Math.max(worst[k] || 0, v);
     data = packed.data;
     how.attributes = packed.names;
     for (const id of Object.values(part.attributes)) json.accessors[id].count = now.points;

@@ -1,7 +1,7 @@
 /* Bakes the far mountains:  node blender/erode.mjs
    Crest lines are laid out by hand to compose the view, then rivers are simulated over them
    (stream-power erosion, as in Braun & Willett / Cordonnier) so the spurs and gullies branch like real ranges.
-   Writes assets/range.bin.gz: uint16 heights (differences along each row), uint8 sun visibility, uint8 water flow. */
+   Writes assets/range.bin.gz, and range-small.bin.gz for phones: uint16 heights (differences along each row), uint8 sun visibility, uint8 water flow. */
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
@@ -159,6 +159,12 @@ for (let j = 0; j < H; j++) {
     out[k] = Math.round(Math.max(0, Math.min(65535, (h[k] + 8) * 400)));
   }
 }
-for (let j = 0; j < H; j++) for (let i = W - 1; i > 0; i--) out[j * W + i] -= out[j * W + i - 1];
-writeFileSync(new URL('../assets/range.bin.gz', import.meta.url), gzipSync(Buffer.concat([Buffer.from(out.buffer), Buffer.from(sun.buffer), Buffer.from(flow.buffer)]), { level: 9 }));
+/* and the same for phones, in steps too fine for their screens to show: heights to 5 cm, water to one part in 32 */
+const write = (name, high, wet) => {
+  const rows = Uint16Array.from(out, (v) => Math.round(v / high) * high), streams = Uint8Array.from(flow, (v) => Math.min(255, Math.round(v / wet) * wet));
+  for (let j = 0; j < H; j++) for (let i = W - 1; i > 0; i--) rows[j * W + i] -= rows[j * W + i - 1];
+  writeFileSync(new URL(`../assets/${name}`, import.meta.url), gzipSync(Buffer.concat([Buffer.from(rows.buffer), Buffer.from(sun.buffer), Buffer.from(streams.buffer)]), { level: 9 }));
+};
+write('range.bin.gz', 1, 1);
+write('range-small.bin.gz', 20, 8);
 console.log('summit scale', scale.toFixed(2), 'max', Math.max(...[0, 1, 2, 3].map((q) => h.subarray((q * N) >> 2, ((q + 1) * N) >> 2).reduce((a, b) => Math.max(a, b), 0))).toFixed(1));

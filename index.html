@@ -41,10 +41,11 @@
     } }</script>
     <!-- what the valley is made of is sent for at once, not first when its scripts have been read; plain readers do without -->
     <script>{
+      const phone = window.phone = matchMedia('(max-width: 800px), (pointer: coarse)').matches, size = phone ? '-small' : '';   /* phones get a lighter valley */
       let view; try { view = localStorage.getItem('view'); } catch { /* private browsing */ }
       if (view !== 'plain' && !new URLSearchParams(location.search).has('plain')) {
         const draco = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/';
-        for (const href of ['world/assets/range.bin.gz', 'world/assets/world.glb', 'world/assets/anchors.json', 'world/assets/fox.bin', `${draco}draco_wasm_wrapper.js`, `${draco}draco_decoder.wasm`])
+        for (const href of [`world/assets/range${size}.bin.gz`, `world/assets/world${size}.glb`, 'world/assets/anchors.json', 'world/assets/fox.bin', `${draco}draco_wasm_wrapper.js`, `${draco}draco_decoder.wasm`])
           document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low', href }));
       }
     }</script>

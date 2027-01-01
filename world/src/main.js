@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { U, SUN, SKY_BOX, material, cut } from './shared.js';
+import { U, SUN, SKY_BOX, material, cut, small } from './shared.js';
 import { ground, sky, woodland } from './land.js';
 import { massif, forestRidge } from './mountains.js';
 import { clouds, skyName } from './clouds.js';
@@ -20,7 +20,6 @@ import { play } from './play.js';
 import { gouache, openSky } from './gouache.js';
 
 const root = document.documentElement, valley = window.valley;
-const small = matchMedia('(max-width: 800px), (pointer: coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MAX_PIXELS = small ? 1280 * 720 : 1924 * 1084, DETAIL = small ? 0.6 : 1;
 let scale = 1;   /* lowered if this device cannot keep up */
@@ -423,7 +422,7 @@ function compile() {
 async function start() {
   const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/').preload();
   const coming = Promise.all([
-    new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL('../assets/world.glb', import.meta.url).href, (e) => arrived(0.2 * Math.min(1, e.loaded / (e.total || 3.6e6)))),
+    new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL(`../assets/world${small ? '-small' : ''}.glb`, import.meta.url).href, (e) => arrived(0.2 * Math.min(1, e.loaded / (e.total || (small ? 1.7e6 : 3.6e6))))),
     fetch(new URL('../assets/anchors.json', import.meta.url)).then((r) => r.json()),
     fetch(new URL('../assets/fox.bin', import.meta.url)).then((r) => r.arrayBuffer()),
   ]);
