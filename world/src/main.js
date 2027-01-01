@@ -44,6 +44,9 @@ const first = gl.getExtension('WEBGL_provoking_vertex');
 first?.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);
 cut.ready = !!first && !!renderer.extensions.get('WEBGL_clip_cull_distance');
 const CUT = 0x3000;   /* CLIP_DISTANCE0 */
+/* what is built first is not what is best painted first: near things hide far ones */
+const order = (m) => m.userData.order || 0;
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || order(a.material) - order(b.material) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, 1, 0.3, 1500);
@@ -51,7 +54,7 @@ camera.layers.enableAll();
 camera.layers.disable(3);   /* the windows over the words are cut last */
 
 /* layer 0 casts shadows and shows in the water, 1 is seen directly only, 2 shows in the water but casts nothing */
-const add = (obj, layer) => { obj.traverse((o) => o.layers.set(layer)); scene.add(obj); return obj; };
+const add = (obj, layer, order = 0) => { obj.traverse((o) => { o.layers.set(layer); if (o.material) o.material.userData.order = order; }); scene.add(obj); return obj; };
 
 const SHADOW = small ? 2048 : 4096;
 const shadowTarget = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: new THREE.DepthTexture(SHADOW, SHADOW) });
@@ -422,15 +425,15 @@ async function start() {
   add(ground(), 2).renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
   add(sky(), 2).renderOrder = 5;
   await rest();
-  add(await massif(), 2);
+  add(await massif(), 2, 2);
   await rest();
-  add(forestRidge(), 2);
-  add(farTrees(woods), 2);
+  add(forestRidge(), 2, 2);
+  add(farTrees(woods), 2, 2);
   add(await clouds(renderer, rest), 2);
   await rest();
-  add(grass(DETAIL), 1);
+  add(grass(DETAIL), 1, 1);
   await rest();
-  add(tufts(DETAIL), 1);
+  add(tufts(DETAIL), 1, 1);
   compile();
 
   const [gltf, anchors, fox] = await coming;
