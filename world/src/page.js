@@ -14,11 +14,12 @@
   const valley = (window.valley = { stop: 0, listeners: [] });
   const changed = () => valley.listeners.forEach((f) => f());
 
+  let gone = false;   /* the graphics card let go of a valley that had worked: only a fresh start brings it back */
   window.valleyFailed = () => {
     root.classList.add('plain');
     valley.failed = true;
     const b = document.getElementById('view');
-    if (b) b.hidden = true;
+    if (b && !gone) b.hidden = true;
   };
 
   /* ---- the opening: washes of colour laid over the sketch, sky first and the near bank last ---- */
@@ -149,7 +150,8 @@
     });
     addEventListener('resize', queue);
     addEventListener('load', queue);
-    if (location.hash) { const i = sections.findIndex((s) => '#' + s.id === location.hash); if (i >= 0) ask(i); }
+    if (location.hash) { const i = sections.findIndex((s) => '#' + s.id === location.hash); if (i >= 0) { ask(i); if (history.scrollRestoration === 'manual') sections[i].scrollIntoView({ behavior: 'instant' }); } }
+    addEventListener('load', () => setTimeout(() => (history.scrollRestoration = 'auto'), 500));   /* set aside only by a fresh start of the valley, see below */
     measure();
 
     if ('IntersectionObserver' in window) {
@@ -195,17 +197,36 @@
       view.title = plain ? 'Walk the valley' : 'Read as a page';
       view.setAttribute('aria-label', view.title);
     };
+    const stay = (at) => {
+      showView();
+      ask(at);
+      sections[at].scrollIntoView({ behavior: 'instant' });
+      measure();
+    };
     view.hidden = !!valley.failed;
     showView();
     view.addEventListener('click', () => {
       const at = Math.round(valley.stop), id = sections[at].id;
       const plain = root.classList.toggle('plain');
       store.set('view', plain ? 'plain' : 'world');
-      showView();
-      ask(at);
-      document.getElementById(id).scrollIntoView({ behavior: 'instant' });
-      measure();
+      if (gone && !plain) {
+        const to = new URL(location.href);
+        to.searchParams.delete('plain');
+        to.hash = id;
+        history.replaceState(null, '', to);
+        history.scrollRestoration = 'manual';   /* begin at the section, not at the height it had as a page */
+        return location.reload();
+      }
+      stay(at);
     });
+    /* read on as a page, at the same place, with the way back left open */
+    valley.lost = () => {
+      gone = true;
+      if (root.classList.contains('plain')) return;
+      const at = Math.round(valley.stop);
+      root.classList.add('plain');
+      stay(at);
+    };
 
     /* music: as before, it starts on the first interaction unless it was switched off */
     const audio = document.getElementById('bgm'), music = document.getElementById('music');

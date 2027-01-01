@@ -631,7 +631,7 @@ async function start() {
 }
 
 const fail = (e) => { console.error(e); window.valleyFailed(); };
-canvas.addEventListener('webglcontextlost', () => window.valleyFailed());
+canvas.addEventListener('webglcontextlost', () => valley.lost());
 /* plain readers do not fetch the valley until they ask for it */
 if (root.classList.contains('plain')) {
   const wait = new MutationObserver(() => {
