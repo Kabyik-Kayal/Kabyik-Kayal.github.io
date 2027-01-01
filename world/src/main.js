@@ -256,9 +256,13 @@ function aloft(out, turn, k) {
 }
 
 let title = null, tale = null, things = null;   /* the portfolio's words in the valley, and what can be touched there */
-function resize() {
+const measured = () => {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-  const ratio = Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (w * h))) * scale;
+  return [w, h, Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (w * h))) * scale];
+};
+let size = [];
+function resize() {
+  const [w, h, ratio] = (size = measured());
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   const W = Math.floor(w * ratio), H = Math.floor(h * ratio);
@@ -544,7 +548,8 @@ async function start() {
     return;
   }
 
-  addEventListener('resize', () => { resize(); dirty = true; });
+  /* a phone says so each time its address bar comes or goes, though the picture keeps its size */
+  addEventListener('resize', () => { if (measured().some((v, i) => v !== size[i])) resize(); dirty = true; });
   valley.listeners.push(() => (dirty = true));
   valley.poke = () => (dirty = true);
   progress = valley.stop;
