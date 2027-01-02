@@ -59,9 +59,13 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   };
   const index = (id) => stops.findIndex((s) => s.id === id);
   const poke = () => valley.poke?.();
-  const layer = document.createElement('div');
-  layer.className = 'play';
-  document.body.append(layer);
+  /* the unseen buttons stand with their section, so the keyboard comes to them where they belong */
+  const layers = stops.map((s) => {
+    const layer = document.createElement('div');
+    layer.className = 'play';
+    document.getElementById(s.id).append(layer);
+    return layer;
+  });
   const movers = new THREE.Group();   /* everything here moves, so it is drawn and mirrored but casts no shadow */
   const stand = (id) => {
     const s = STATIONS.find((k) => k.id === id), g = new THREE.Group();
@@ -77,13 +81,13 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   const spots = [];
   const spot = (id, home, at, reach, label, act, cls = '') => {
     const button = document.createElement('button');
-    button.className = `spot ${cls}`;
+    button.className = `spot far ${cls}`;
     button.type = 'button';
     button.hidden = true;
     button.setAttribute('aria-label', label);
     if (act) button.addEventListener('click', (e) => { act(e); poke(); });
-    layer.append(button);
-    const s = { id, home, at: new THREE.Vector3(...at), reach: new THREE.Vector2(...reach), button, on: true, hot: false, warm: 0 };
+    layers[Math.max(0, index(id))].append(button);
+    const s = { id, home, near: false, at: new THREE.Vector3(...at), reach: new THREE.Vector2(...reach), button, on: true, hot: false, warm: 0 };
     for (const [type, hot] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) button.addEventListener(type, () => (s.hot = hot));
     spots.push(s);
     return s;
@@ -267,7 +271,7 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   await breath();
   const jetty = stand('blogs');
   const posts = [...document.querySelectorAll('#blogs .posts li')];
-  let reading = -1;
+  let reading = -1, follow = null;
   const sheets = posts.map((post, i) => {
     const b = { i, lift: 0, along: i / posts.length + 0.27, at: new THREE.Vector3(), yaw: 0, slow: 1, wake: i, wet: 1 };
     b.spot = spot('blogs', jetty, [0, 0, 0], [0.56, 0.4], post.querySelector('h3').textContent, () => read(i));
@@ -279,6 +283,10 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   jetty.add(letgo);
   const read = (i) => {
     if (reading === i) return;
+    /* the keyboard goes with the page: up to its link, and back to where it floats */
+    const was = reading, at = document.activeElement;
+    if (i >= 0) follow = at === sheets[i].spot.button && at.matches(':focus-visible') ? posts[i].querySelector('a') : null;
+    else follow = posts[was].contains(at) && at.matches(':focus-visible') ? sheets[was].spot.button : null;
     reading = i;
     if (i >= 0) {
       trickle(0.8, 1.3, 1.2);
@@ -420,6 +428,8 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
     /* the pages ride the current, slowing for a hand held out; the one being read has left the water */
     const shelf = tale.place('blogs');
     pet.on = reading < 0 && fox.here;   /* the open page lies over it */
+    const yard = layers[index(here)];
+    if (pet.button.parentNode !== yard && document.activeElement !== pet.button) yard.append(pet.button);
     if (Math.abs(progress - index('blogs')) < 1) {
       jetty.updateMatrixWorld(true);
       const place = STATIONS.find((k) => k.id === 'blogs');
@@ -484,6 +494,7 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
       letgo.instanceMatrix.needsUpdate = true;
     }
     if (reading >= 0 && Math.abs(progress - index('blogs')) > 0.6) reading = -1;
+    if (follow) { follow.focus({ preventScroll: true }); if (document.activeElement === follow) follow = null; }   /* as soon as it can be reached */
 
     /* the wind plays a bell or two by itself */
     if (at('skills') && !quick && tale.gust(0, t) > 0.6 && t - chimed > 1.1) {
@@ -519,7 +530,13 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
     for (const sp of spots) {
       sp.warm += ((sp.hot && sp.on ? 1 : 0) - sp.warm) * toward(9);
       const visible = sp.on && settled && (sp.id === here || sp.id === '*') && !root.classList.contains('plain');
-      if (sp.button.hidden === visible) sp.button.hidden = !visible;
+      const shown = sp.on && (sp.id !== '*' || visible);   /* those of other places are there for the keyboard, which walks you to them (page.js) */
+      if (sp.button.hidden === shown) sp.button.hidden = !shown;
+      if (sp.near !== visible) {
+        sp.near = visible;
+        sp.button.classList.toggle('far', !visible);
+        if (visible && sp.button.matches(':focus-visible')) sp.hot = true;
+      }
       if (!visible) { sp.hot = false; continue; }
       sp.home.updateWorldMatrix(true, false);
       sp.home.localToWorld(world.copy(sp.at));
