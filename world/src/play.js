@@ -493,7 +493,7 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
       });
       letgo.instanceMatrix.needsUpdate = true;
     }
-    if (reading >= 0 && Math.abs(progress - index('blogs')) > 0.6) reading = -1;
+    if (reading >= 0 && Math.abs(progress - index('blogs')) > 0.6) { reading = -1; sheets.forEach((b) => (b.spot.on = true)); }   /* and the pages can be reached again, also from afar */
     if (follow) { follow.focus({ preventScroll: true }); if (document.activeElement === follow) follow = null; }   /* as soon as it can be reached */
 
     /* the wind plays a bell or two by itself */
