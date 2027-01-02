@@ -71,7 +71,7 @@
     let ticking = false, current = null;
     /* reaching something with the keyboard walks you to it */
     sections.forEach((s, i) => s.addEventListener('focusin', (e) => {
-      if (Math.round(valley.stop) !== i && e.target.matches(':focus-visible')) s.scrollIntoView({ behavior: Math.abs(valley.stop - i) > 1.2 ? 'instant' : 'smooth' });
+      if (Math.round(valley.stop) !== i && e.target.matches(':focus-visible')) { valley.led = true; s.scrollIntoView({ behavior: 'instant' }); }
     }));
 
     /* Read as a page, the sections are short and the last ones can never reach the top of the window. So the one you asked
@@ -92,8 +92,8 @@
       while (i > 0 && top(i) > line) i--;
       return i;
     };
-    for (const type of ['wheel', 'touchmove']) addEventListener(type, () => (asked = null), { passive: true });
-    addEventListener('keydown', (e) => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key) && !e.target.closest('input, textarea')) asked = null; });
+    for (const type of ['wheel', 'touchmove']) addEventListener(type, () => { asked = null; valley.led = false; }, { passive: true });
+    addEventListener('keydown', (e) => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key) && !e.target.closest('input, textarea')) { asked = null; valley.led = false; } });
 
     const measure = () => {
       ticking = false;
@@ -105,8 +105,7 @@
           if (y >= top || i === 0) stop = i;
           else {
             const before = sections[i - 1], from = before.offsetTop + Math.max(0, before.offsetHeight - h);
-            const t = Math.min(1, Math.max(0, (y - from) / Math.max(1, top - from)));
-            stop = i - 1 + t * t * (3 - 2 * t);
+            stop = i - 1 + Math.min(1, Math.max(0, (y - from) / Math.max(1, top - from)));
           }
           break;
         }
@@ -124,13 +123,19 @@
       }
       changed();
     };
+    /* scrolls to a stop, also one between two places: the page has become longer or shorter */
+    valley.keep = (stop) => {
+      const i = Math.min(sections.length - 1, Math.floor(stop)), s = sections[i], from = s.offsetTop + Math.max(0, s.offsetHeight - innerHeight);
+      scrollTo({ top: stop > i ? from + (sections[i + 1].offsetTop - from) * (stop - i) : s.offsetTop, behavior: 'instant' });
+      measure();
+    };
     const queue = () => { if (!ticking) { ticking = true; requestAnimationFrame(measure); } };
     addEventListener('scroll', queue, { passive: true });
-    /* the next place is a walk away; any other you go to straight */
+    /* the next place is a walk away, and you are led there at an easy pace (valley.led); any other you go to straight */
     const go = (i, e) => {
       if (root.classList.contains('plain')) { if (e.type !== 'keydown') { ask(i); queue(); } return; }
-      if (Math.abs(i - valley.stop) < 1.2) return;
       e.preventDefault();
+      valley.led = true;
       root.style.scrollBehavior = 'auto';
       if (location.hash !== '#' + sections[i].id) location.hash = sections[i].id;
       sections[i].scrollIntoView({ behavior: 'instant' });

@@ -323,10 +323,15 @@ html.world:not(.plain) #c { z-index: 950; pointer-events: none; }
 html.world.ready:not(.plain) .backdrop { display: none; }
 html.world:not(.plain) .trail, html.world:not(.plain) .hangs { z-index: 1010; }
 html.world:not(.plain) .skip { z-index: 1020; }
-/* one turn of the wheel walks to the next place, so you never stop halfway */
-html.world:not(.plain) { scroll-snap-type: y mandatory; }
-html.world:not(.plain) section { scroll-snap-align: start; }
-html.world:not(.plain) section:not(:last-of-type) { margin-bottom: 20vh; }
+/* the walk follows the scrolling, and nothing but the scrolling. Between two places lies as much of the page as the way is long
+   (--way, set in src/main.js) */
+html.world:not(.plain) section:not(:last-of-type) { margin-bottom: var(--way, 20vh); }
+/* where nothing may glide, one turn of the wheel goes to the next place */
+@media (prefers-reduced-motion: reduce) {
+  html.world:not(.plain) { scroll-snap-type: y mandatory; }
+  html.world:not(.plain) section { scroll-snap-align: start; }
+  html.world:not(.plain) section:not(:last-of-type) { margin-bottom: 20vh; }
+}
 
 /* ---- the touchable world (src/play.js): nothing is captioned, the things themselves answer ---- */
 .plain .play, html:not(.world) .play { display: none; }

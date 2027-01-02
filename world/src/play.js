@@ -351,7 +351,7 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   /* ---- every frame ---- */
   const world = new THREE.Vector3(), from = new THREE.Vector3(), gaze = new THREE.Vector3();
   const flatly = new THREE.Quaternion(), turned = new THREE.Quaternion(), tilt = new THREE.Euler();
-  let last = null, rested = 0, stoodAt = null;   /* how long the view has been still, and where */
+  let last = null, rested = 0, stoodAt = null, was = 0;   /* how long the view has been still, and where */
   function update(progress, t, camera, vw, vh) {
     const dt = last === null ? 0 : clamp(t - last, 0, 0.1);
     last = t;
@@ -372,8 +372,10 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
     feel(camera, dt);
     gaze.copy(hand.on ? hand.ray.direction : world.set(0, 0, 0)).multiplyScalar(Math.max(2.5, fox.at.distanceTo(camera.position) * 0.75)).add(camera.position);
     const astray = Math.abs(progress - Math.round(progress));
-    rested = astray < 0.02 && here === stoodAt ? rested + dt : 0;
+    /* you may stop a little before a place or past it: what counts is that you stand */
+    rested = astray < 0.22 && here === stoodAt && Math.abs(progress - was) <= dt * 0.03 ? rested + dt : 0;
     stoodAt = here;
+    was = progress;
     fox.update(here, t, dt, hand.on ? gaze : null, rested, astray);
     life.update(progress, t, dt, fox);
 
