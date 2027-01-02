@@ -19,7 +19,7 @@ typed.setAttribute('aria-hidden', 'true');
 typed.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;overflow-wrap:break-word;margin:0;padding:0;border:0;';
 
 const fontOf = (cs) => `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-const copies = new Set();
+const copies = new Map();   /* what makes each copy anew, and what it is a copy of */
 
 export function copyOf(el, p) {
   const c = document.createElement('canvas'), g = pen(c), map = new THREE.CanvasTexture(c);
@@ -198,11 +198,11 @@ export function copyOf(el, p) {
   for (const name of ['pointerover', 'pointerout', 'transitionend', 'scroll', 'reset']) el.addEventListener(name, again, { capture: true, signal });
   const eyes = new MutationObserver((list) => list.some((m) => m.target !== el || m.type === 'childList') && again());
   eyes.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'disabled'] });
-  copies.add(again);
+  copies.set(again, el);
   /* another copy takes its place */
   own.free = () => { ears.abort(); eyes.disconnect(); copies.delete(again); map.dispose(); };
   return own;
 }
-const all = () => copies.forEach((f) => f());
+const all = () => copies.forEach((el, f) => f());
 document.fonts?.addEventListener?.('loadingdone', all);
-document.addEventListener('selectionchange', () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && all());
+document.addEventListener('selectionchange', () => { const at = document.activeElement; if (/^(INPUT|TEXTAREA)$/.test(at?.tagName)) copies.forEach((el, f) => el.contains(at) && f()); });
