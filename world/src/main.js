@@ -848,6 +848,7 @@ async function start() {
     even = (await fit(known)) > 18 && !clock.reads || !!known?.even && lean.on;
     kept.write(even);
   }
+    things.fox.stay();   /* it took all that for walks of yours */
   const opened = performance.now();
   requestAnimationFrame(loop);
   valley.opened?.();
