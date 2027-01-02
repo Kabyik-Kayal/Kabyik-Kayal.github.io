@@ -290,15 +290,38 @@ function pointAt(s) {
   return i + Math.min(1, Math.max(0, (lo + (s - ways[i][lo]) / (ways[i][hi] - ways[i][lo])) / PARTS));
 }
 
-/* The walk itself. Someone goes ahead: sets off at once, never faster than one second in a second, and slows down before the
-   goal. You are led by them on a soft line, so that no start, stop or change of mind is felt as a jolt. In small even steps,
-   so that it is the same walk at any number of pictures a second */
-const walk = { ahead: 0, speed: 0, at: 0, pace: 0, point: null, ways }, KEEN = 4.2, SOFT = 0.36;
-function stroll(goal, dt) {
+/* where on the walk a stop of the page is: as far along the seconds of its way as the page is scrolled along its piece, with a
+   soft beginning and end. So the same turn of the wheel carries you equally far everywhere, as it feels. CLOSE: who stops this
+   near to a place stands in it */
+const CLOSE = 0.06;
+function walked(stop) {
+  const i = Math.min(stops.length - 2, Math.floor(stop)), t = (stop - i - CLOSE) / (1 - 2 * CLOSE);
+  if (t <= 0 || t >= 1) return Math.round(stop);
+  const soften = (k) => { const u = Math.min(1, k / 0.16); return (0.16 * (u * u * u - u * u * u * u / 2) + Math.max(0, k - 0.16)) / 0.84; };
+  measure();
+  return pointAt(THREE.MathUtils.lerp(ways[i][0], ways[i][PARTS], t < 0.5 ? soften(t) : 1 - soften(1 - t)));
+}
+/* and the page gets as long between two places as the way there takes: VIEWS screens for every second */
+const VIEWS = 0.74;
+function spread() {
+  if (still || calm.matches) return;
+  measure();
+  const all = document.querySelectorAll('main > section'), at = valley.stop;
+  ways.forEach((way, i) => all[i].style.setProperty('--way', `${Math.round(Math.max(0.6, (way[PARTS] - way[0]) * VIEWS - 1) * 100)}vh`));
+  valley.keep(at);
+}
+
+/* The walk itself. Someone goes ahead and you follow on a soft line, so that no start, stop or change of mind is felt as a jolt.
+   FOLLOW: they keep close to where the page is scrolled to, which takes out no more than the jerks of the wheel; only a wild
+   fling is held back. LEAD: to a place picked from the menu they go at an easy pace. In small even steps, so that it is the
+   same walk at any number of pictures a second */
+const FOLLOW = { keen: 13, soft: 0.1, top: 1.9 }, LEAD = { keen: 4.2, soft: 0.36, top: 1 };
+const walk = { ahead: 0, speed: 0, at: 0, pace: 0, point: null, ways };
+function stroll(goal, dt, { keen: KEEN, soft: SOFT, top }) {
   if (walk.point !== progress) { walk.ahead = walk.at = secondsTo(progress); walk.speed = walk.pace = 0; }   /* you have come here in some other way */
   else if (walk.ways !== ways) { const on = walk.ahead - walk.at; walk.at = secondsTo(progress); walk.ahead = walk.at + on; }   /* measured anew on the way */
   walk.ways = ways;
-  const to = secondsTo(goal), n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n, most = 2 / KEEN, was = walk.at;
+  const to = secondsTo(goal), n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n, most = (2 * top) / KEEN, was = walk.at;
   for (let i = 0; i < n; i++) {
     walk.speed += (KEEN * KEEN * Math.min(most, Math.max(-most, to - walk.ahead)) - 2 * KEEN * walk.speed) * h;
     walk.ahead += walk.speed * h;
@@ -849,13 +872,14 @@ async function start() {
   }
 
   /* a phone says so each time its address bar comes or goes, though the picture keeps its size */
-  addEventListener('resize', () => { if (measured().some((v, i) => v !== size[i])) resize(); dirty = true; });
+  addEventListener('resize', () => { if (measured().some((v, i) => v !== size[i])) { resize(); spread(); } dirty = true; });
   valley.listeners.push(() => (dirty = true));
   valley.poke = () => (dirty = true);
-  progress = valley.stop;
   let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, slow = 0, late = false, flown = null, even = false, work = 4;   /* even: a device that cannot walk at 60 a second keeps an even 30 */
   let rested = 0, raised = 0;
   const beats = [];
+  spread();
+  progress = walked(valley.stop);
   const clock = gpuClock();
   const loop = (now) => {
     requestAnimationFrame(loop);
@@ -869,14 +893,15 @@ async function start() {
        the time. It may work harder for the second or two of walking, where a low pace is seen as stutter.
        Always a whole number of screen refreshes apart: an uneven pace looks like stumbling */
     if (arrive) { const k = Math.min(1, Math.max(0, (now - opened - 900) / 4200)); arrive = 1 - k * k * k * (k * (6 * k - 15) + 10); }
+    const goal = calm.matches ? valley.stop : walked(valley.stop);
     if (valley.leap) {
       valley.leap = false;
       const to = Math.round(valley.stop);
       if (!calm.matches && (trip ? trip.to !== to : Math.abs(to - progress) > 1.2)) { setOff(to); arrive = 0; }
     }
     /* scrolled on and on, and far behind: straight there too, once it is clear where */
-    if (!trip && !calm.matches && Math.abs(valley.stop - progress) > 1.5 && Math.abs(valley.stop - Math.round(valley.stop)) < 0.01) { setOff(Math.round(valley.stop)); arrive = 0; }
-    const walking = trip || arrive > 0 || air.force > 0.15 || Math.abs(valley.stop - progress) > 0.003 || Math.abs(walk.pace) > 0.02;
+    if (!trip && !calm.matches && Math.abs(goal - progress) > 1.5 && goal === Math.round(goal)) { setOff(goal); arrive = 0; }
+    const walking = trip || arrive > 0 || air.force > 0.15 || Math.abs(goal - progress) > 0.003 || Math.abs(walk.pace) > 0.02;
     if (walking !== clock.walking) { clock.walking = walking; if (walking) clock.stride = Math.min(clock.stride, 11); }
     const gap = (walking ? clock.stride < 13 && !even : clock.cost < 5.5) ? 1000 / 60 : 1000 / 30;
     if (++ticks < Math.round(gap / beat)) return;
@@ -894,7 +919,8 @@ async function start() {
       progress = near + toward;
       if (trip.k >= 1) { progress = trip.to; trip = null; }
     } else {
-      progress = stroll(valley.stop, passed);
+      progress = stroll(goal, passed, valley.led ? LEAD : FOLLOW);
+      if (progress === goal) valley.led = false;
     }
     pace = calm.matches ? 0 : Math.max(Math.min(1, Math.abs(walk.pace)), arrive > 0 ? Math.sin(Math.PI * arrive) * 0.55 : 0);
     if (trip) pace = Math.sin(Math.PI * trip.k) ** 0.7;
