@@ -244,33 +244,78 @@ function place(p) {
   mirrorCam.projectionMatrix.copy(camera.projectionMatrix);
 }
 
-/* How much of the way to the next place may be walked in a second, so that the view never turns faster than TURN nor moves
-   faster than MOVE: the ways are of very different lengths, and some of them turn right round. Measured where you are on it. */
-const TURN = THREE.MathUtils.degToRad(65), MOVE = 13, PARTS = 32, MOST = 0.7;
-let strain = [];   /* one list for each way, made when it is first walked; a new arrangement of the places makes them anew */
-function easy(p) {
-  const i = Math.min(stops.length - 2, Math.max(0, Math.floor(p)));
-  if (!strain[i]) {
-    const was = arrive, list = (strain[i] = []), q = new THREE.Quaternion(), e = new THREE.Vector3();
-    arrive = 0;
-    for (let k = 0; k <= PARTS; k++) {
-      place(i + Math.min(k / PARTS, 0.99999));
-      if (k) list.push(Math.hypot(q.angleTo(camera.quaternion) / TURN, e.distanceTo(camera.position) / MOVE) * PARTS);
-      q.copy(camera.quaternion);
-      e.copy(camera.position);
-    }
-    arrive = was;
+/* The ways between the places are of very different lengths, and some of them turn right round. So the walk is not measured in
+   parts of a way but in seconds: how long each bit takes if the view turns no faster than TURN and moves no faster than MOVE.
+   Whoever goes evenly by that measure is never turned or carried too fast. BEND: how hard a bend may press to the side (metres
+   a second, in a second); AIR: as MOVE, for the flights, high over the ground */
+const TURN = THREE.MathUtils.degToRad(46), MOVE = 9.5, BEND = 9, AIR = 21, PARTS = 120, LEAST = 0.6;   /* LEAST: what a way takes at the very least, which also eases its two ends */
+let ways = [];   /* for each place the seconds from the first to it, and on to each part of the way after it; measured anew when the places are arranged anew */
+function strides(from) {
+  const q = new THREE.Quaternion(), e = new THREE.Vector3(), step = new THREE.Vector3(), before = new THREE.Vector3(), was = arrive, each = [];
+  arrive = 0;
+  for (let k = 0, i = ways.length; k <= PARTS; k++) {
+    place(i + Math.min(k / PARTS, 0.999999));
+    step.subVectors(camera.position, e);
+    const far = step.length(), bent = k > 1 && far > 1e-4 && before.lengthSq() > 1e-8 ? Math.sqrt(far * step.angleTo(before) / BEND) : 0;
+    if (k) each.push(Math.hypot(q.angleTo(camera.quaternion) / TURN, far / MOVE, bent, LEAST / PARTS));
+    before.copy(step);
+    q.copy(camera.quaternion);
+    e.copy(camera.position);
   }
-  const x = Math.min(PARTS - 1, Math.max(0, (p - i) * PARTS - 0.5)), k = Math.floor(x), list = strain[i];
-  return Math.min(MOST, 1 / THREE.MathUtils.lerp(list[k], list[Math.min(PARTS - 1, k + 1)], x - k));
+  arrive = was;
+  return summed(each, from);
+}
+/* one after another added up, and evened out first, so that it slows down ahead of a bend and not in it */
+function summed(each, from = 0) {
+  const list = [from], n = each.length;
+  for (let k = 0; k < n; k++) {
+    let sum = 0, all = 0;
+    for (let d = -9; d <= 9; d++) if (k + d >= 0 && k + d < n) { const w = 10 - Math.abs(d); sum += each[k + d] * w; all += w; }
+    list.push(list[k] + sum / all);
+  }
+  return list;
+}
+const measure = () => { while (ways.length < stops.length - 1) ways.push(strides(ways.at(-1)?.[PARTS] ?? 0)); };
+/* from a point on the walk to its seconds, and back */
+function secondsTo(p) {
+  measure();
+  const i = Math.min(stops.length - 2, Math.max(0, Math.floor(p))), x = Math.min(PARTS, Math.max(0, (p - i) * PARTS)), k = Math.min(PARTS - 1, Math.floor(x));
+  return THREE.MathUtils.lerp(ways[i][k], ways[i][k + 1], x - k);
+}
+function pointAt(s) {
+  measure();
+  let i = 0, lo = 0, hi = PARTS;
+  while (i < ways.length - 1 && s > ways[i][PARTS]) i++;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ways[i][mid] <= s) lo = mid; else hi = mid; }
+  return i + Math.min(1, Math.max(0, (lo + (s - ways[i][lo]) / (ways[i][hi] - ways[i][lo])) / PARTS));
+}
+
+/* The walk itself. Someone goes ahead: sets off at once, never faster than one second in a second, and slows down before the
+   goal. You are led by them on a soft line, so that no start, stop or change of mind is felt as a jolt. In small even steps,
+   so that it is the same walk at any number of pictures a second */
+const walk = { ahead: 0, speed: 0, at: 0, pace: 0, point: null, ways }, KEEN = 4.2, SOFT = 0.36;
+function stroll(goal, dt) {
+  if (walk.point !== progress) { walk.ahead = walk.at = secondsTo(progress); walk.speed = walk.pace = 0; }   /* you have come here in some other way */
+  else if (walk.ways !== ways) { const on = walk.ahead - walk.at; walk.at = secondsTo(progress); walk.ahead = walk.at + on; }   /* measured anew on the way */
+  walk.ways = ways;
+  const to = secondsTo(goal), n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n, most = 2 / KEEN, was = walk.at;
+  for (let i = 0; i < n; i++) {
+    walk.speed += (KEEN * KEEN * Math.min(most, Math.max(-most, to - walk.ahead)) - 2 * KEEN * walk.speed) * h;
+    walk.ahead += walk.speed * h;
+    walk.at += (walk.ahead - walk.at) * (1 - Math.exp(-h / SOFT));
+  }
+  if (dt) walk.pace = (walk.at - was) / dt;
+  const there = Math.abs(to - walk.at) < 4e-4 && Math.abs(walk.speed) < 2e-3;
+  if (there) { walk.at = walk.ahead = to; walk.speed = walk.pace = 0; }
+  return (walk.point = there ? goal : pointAt(walk.at));
 }
 
 /* Going to a place further off: one flight from where you are to where you are going, over the valley, not by way of the
    places between. Of many curves, the shortest on which the camera meets nothing */
 let trip = null, grid = null;
 const bend = (out, c, k) => { const q = 1 - k; return out.set(0, 0, 0).addScaledVector(c[0], q * q * q).addScaledVector(c[1], 3 * q * q * k).addScaledVector(c[2], 3 * q * k * k).addScaledVector(c[3], k * k * k); };
-function flight(from, turn, to, going = null) {
-  const s = stops[to], A = from.clone(), D = s.eye.clone(), way = D.clone().sub(A).setY(0), far = way.length(), side = new THREE.Vector3(-way.z, 0, way.x).normalize();
+function flight(from, turn, to, going = null, moving = false) {
+  const s = stops[to], A = from.clone(), D = s.eye.clone(), way = D.clone().sub(A).setY(0), side = new THREE.Vector3(-way.z, 0, way.x).normalize();
   const behindA = going ? going.clone().normalize() : new THREE.Vector3(0, 0, 1).applyQuaternion(turn).setY(0).normalize(),   /* already in the air: on the way it was going */
      behindD = back(new THREE.Vector3(), s, 1).sub(D);
   const p = new THREE.Vector3(), q = new THREE.Vector3(), N = 90;
@@ -287,23 +332,66 @@ function flight(from, turn, to, going = null) {
     if (!best || cost < best.cost) best = { c, long, met, cost };
   }
   /* even steps along the curve */
-  const steps = [0];
+  let steps = [0];
   q.copy(A);
   for (let i = 1; i <= 200; i++) { bend(p, best.c, i / 200); steps.push(steps[i - 1] + p.distanceTo(q)); q.copy(p); }
-  const home = turnTo(new THREE.Quaternion(), s.eye, s.aim), time = Math.min(4.8, 2.2 + far * 0.026 + turn.angleTo(home) * 0.45);   /* turning fast is what makes one dizzy */
+  if (moving) {   /* whoever changes their mind may have to turn sharply: slower there. (The flights from place to place have no such bends, and what is seen from them was noted down at even steps: sight.js) */
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), each = [];
+    for (let i = 1; i <= 200; i++) {
+      bend(b, best.c, i / 200).sub(bend(q, best.c, (i - 1) / 200));
+      const far = b.length();
+      each.push(Math.hypot(far, i > 1 && far > 1e-5 && a.lengthSq() > 1e-10 ? AIR * Math.sqrt(far * b.angleTo(a) / (2 * BEND)) : 0));
+      a.copy(b);
+    }
+    steps = summed(each);
+  }
+  const home = turnTo(new THREE.Quaternion(), s.eye, s.aim), time = Math.min(6.5, Math.max(3.1, Math.hypot(turn.angleTo(home) / TURN, steps[200] / AIR) / (1 - RAMP)) * (moving ? 1.15 : 1));   /* turning fast is what makes one dizzy */
   return { ...best, steps, to, k: 0, roll: going ? Math.min(2.2, going.length() * time / steps[200]) : 0, turn: turn.clone(), home, time, high: Math.min(0.2, Math.max(0, best.c[1].y - A.y) * 0.016) };
 }
-const gentle = (k) => k * k * k * (k * (6 * k - 15) + 10);
-const soft = (k) => 0.5 * gentle(k) + 0.5 * k * k * (3 - 2 * k) + trip.roll * k * (1 - k) ** 3 * (1 + 3 * k);   /* roll: the speed it has already */
+/* gathers way softly, goes evenly, and comes softly to rest. RAMP: the part of the time each of the two takes */
+const RAMP = 0.38, ramp = (k) => { const u = Math.min(1, k / RAMP); return (RAMP * (u * u * u - u * u * u * u / 2) + Math.max(0, k - RAMP)) / (1 - RAMP); };
+const fading = (k) => k * (1 - k) ** 3 * (1 + 3 * k);   /* what is left of a movement that dies away: begins at full speed, ends at rest where it began */
+const soft = (k) => (k < 0.5 ? ramp(k) : 1 - ramp(1 - k));
 /* how far on it is, 0 to 1, and the camera there */
 function aloft(out, turn, k) {
-  const e = soft(k), goal = e * trip.steps[200];
+  const calmly = soft(k), e = calmly + trip.roll * fading(k), goal = e * trip.steps[200];   /* roll: the speed it has already; it turns no faster for that */
   let i = 1;
   while (i < 200 && trip.steps[i] < goal) i++;
   bend(out, trip.c, (i - 1 + (goal - trip.steps[i - 1]) / Math.max(1e-6, trip.steps[i] - trip.steps[i - 1])) / 200);
-  turn.slerpQuaternions(trip.turn, trip.home, e).multiply(turnA.setFromAxisAngle(camera.up.set(1, 0, 0), -trip.high * Math.sin(Math.PI * e) ** 2));   /* looking down a little on the way over */
+  turn.slerpQuaternions(trip.turn, trip.home, calmly).multiply(turnA.setFromAxisAngle(camera.up.set(1, 0, 0), -trip.high * Math.sin(Math.PI * e) ** 2));   /* looking down a little on the way over */
   camera.up.set(0, 1, 0);
+  if (trip.carry && k < trip.carry.until) {   /* and the way you were turning and going goes on for a moment */
+    const { move, turn: spin, until } = trip.carry, f = fading(k / until) * until * trip.time, angle = spin.length();
+    out.addScaledVector(move, f);
+    if (angle > 1e-4) turn.premultiply(turnA.setFromAxisAngle(via.copy(spin).divideScalar(angle), angle * f));
+  }
   return e;
+}
+
+/* how the camera has moved from one picture to the next: metres, and turns about an axis, in a second */
+const felt = { from: new THREE.Vector3(), turn: new THREE.Quaternion(), move: new THREE.Vector3(), spin: new THREE.Vector3() };
+const turning = (out, a, b, dt) => { const q = a.clone().invert().premultiply(b), s = Math.sign(q.w) || 1, l = Math.hypot(q.x, q.y, q.z); return out.set(q.x, q.y, q.z).multiplyScalar(l > 1e-9 ? (s * 2 * Math.atan2(l, Math.abs(q.w))) / l / dt : 0); };
+function feelMove(dt) {
+  if (dt > 0) { felt.move.subVectors(camera.position, felt.from).divideScalar(dt); turning(felt.spin, felt.turn, camera.quaternion, dt); }
+  felt.from.copy(camera.position);
+  felt.turn.copy(camera.quaternion);
+}
+/* off to another place from wherever you are, with the speed you have */
+function setOff(to) {
+  const { shift, rise } = slid, from = trip ? THREE.MathUtils.lerp(trip.from, trip.to, trip.e) : progress, going = felt.move.length() > 1 && via.subVectors(stops[to].eye, camera.position).angleTo(felt.move) < 1 ? felt.move.clone() : null;   /* not where it would have to turn sharply */
+  trip = Object.assign(flight(camera.position, camera.quaternion, to, going, felt.move.length() > 1), { shift, rise, from, e: 0 });
+  /* what the flight does not take up of it by itself dies away */
+  const p = new THREE.Vector3(), a = new THREE.Quaternion(), b = new THREE.Quaternion(), K = 1e-3, move = new THREE.Vector3(), spin = new THREE.Vector3();
+  aloft(move, a, 0);
+  aloft(p, b, K);
+  move.subVectors(p, move).divideScalar(-K * trip.time).add(felt.move);
+  turning(spin, a, b, K * trip.time).negate().add(felt.spin);
+  for (const long of [3, 2.2, 1.5, 1]) {   /* the longer the softer, where there is room for it */
+    trip.carry = { move, turn: spin, until: Math.min(1, long / trip.time) };
+    let met = false;
+    for (let k = 0.03; k < trip.carry.until && !met; k += 0.03) { aloft(p, b, k); met = grid.blocked(p.x, p.y, p.z, 0.6); }
+    if (!met) break;
+  }
 }
 
 let grown = false;   /* the canvas has more dots than are painted */
@@ -314,7 +402,7 @@ const measured = () => {
 };
 let size = [];
 function resize() {
-  const [w, h, full] = (size = measured()), ratio = full * scale;
+  const was = size, [w, h, full] = (size = measured()), ratio = full * scale;
   /* a large screen gets a canvas as fine as it is, up to this; only the painting stays within MAX_PIXELS */
   const fine = small ? ratio : Math.max(full, lean.on ? 0 : Math.min(devicePixelRatio || 1, Math.sqrt(3.7e6 / (w * h))));
   grown = fine > ratio * 1.001;
@@ -335,7 +423,7 @@ function resize() {
   /* a new arrangement of the places needs the loose things moved and the shadows cast again */
   title?.place(...(w / h < 0.9 ? [9.8, 24, 28] : [9.8, 16.6, 36]));
   const shape = tale?.layout(w, h);
-  strain = [];
+  if (w !== was[0] || h !== was[1]) ways = [];   /* only fewer dots: the walk goes on as it was */
   if (shape) {
     things.layout(shape);
     if (spared.ready) { spared.ready = null; if (spared.on) spare(true); }   /* the boards are new ones */
@@ -765,7 +853,7 @@ async function start() {
   valley.listeners.push(() => (dirty = true));
   valley.poke = () => (dirty = true);
   progress = valley.stop;
-  let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, speed = 0, slow = 0, late = false, flown = null, even = false, work = 4;   /* even: a device that cannot walk at 60 a second keeps an even 30 */
+  let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, slow = 0, late = false, flown = null, even = false, work = 4;   /* even: a device that cannot walk at 60 a second keeps an even 30 */
   let rested = 0, raised = 0;
   const beats = [];
   const clock = gpuClock();
@@ -780,42 +868,35 @@ async function start() {
     /* load limit: standing still, 60 pictures a second only where they are cheap, else 30, so the card rests at least half
        the time. It may work harder for the second or two of walking, where a low pace is seen as stutter.
        Always a whole number of screen refreshes apart: an uneven pace looks like stumbling */
-    if (arrive) { const k = Math.min(1, Math.max(0, (now - opened - 900) / 4200)); arrive = 1 - k * k * k * (k * (6 * k - 15) + 10); if (valley.stop > 0.5) arrive = 0; }
+    if (arrive) { const k = Math.min(1, Math.max(0, (now - opened - 900) / 4200)); arrive = 1 - k * k * k * (k * (6 * k - 15) + 10); }
     if (valley.leap) {
       valley.leap = false;
       const to = Math.round(valley.stop);
-      if (!calm.matches && (trip ? trip.to !== to : Math.abs(to - progress) > 1.2)) {
-        const { shift, rise } = slid;
-        let going = null;
-        if (trip) { aloft(via, turnB, Math.max(0, trip.k - 0.01)); going = camera.position.clone().sub(via).divideScalar(0.01 * trip.time); if (going.length() < 1) going = null; }
-        trip = Object.assign(flight(camera.position, camera.quaternion, to, going), { shift, rise, from: trip ? THREE.MathUtils.lerp(trip.from, trip.to, trip.e) : progress, e: 0 });
-        speed = arrive = 0;
-      }
+      if (!calm.matches && (trip ? trip.to !== to : Math.abs(to - progress) > 1.2)) { setOff(to); arrive = 0; }
     }
-    const walking = trip || arrive > 0 || air.force > 0.15 || Math.abs(valley.stop - progress) > 0.003 || Math.abs(speed) > 0.01;
+    /* scrolled on and on, and far behind: straight there too, once it is clear where */
+    if (!trip && !calm.matches && Math.abs(valley.stop - progress) > 1.5 && Math.abs(valley.stop - Math.round(valley.stop)) < 0.01) { setOff(Math.round(valley.stop)); arrive = 0; }
+    const walking = trip || arrive > 0 || air.force > 0.15 || Math.abs(valley.stop - progress) > 0.003 || Math.abs(walk.pace) > 0.02;
     if (walking !== clock.walking) { clock.walking = walking; if (walking) clock.stride = Math.min(clock.stride, 11); }
     const gap = (walking ? clock.stride < 13 && !even : clock.cost < 5.5) ? 1000 / 60 : 1000 / 30;
     if (++ticks < Math.round(gap / beat)) return;
     if (flown && gl.clientWaitSync(flown, 0, 0) === gl.TIMEOUT_EXPIRED) { late = window.drawn > 90; return; }   /* still busy with the last one */
+    const passed = Math.min(0.1, (now - last) / 1000);
     if (calm.matches) {
       /* reduced motion: hold still, and repaint only when the reader has moved */
       if (!dirty) return;
       progress = Math.round(valley.stop);
       trip = null;
     } else if (trip) {
-      trip.k += Math.min(0.05, (now - last) / 1000) / trip.time;
+      trip.k += passed / trip.time;
       /* to everything else you have left the one place, and then are about to reach the other */
       const near = trip.k < 0.5 ? Math.round(trip.from) : trip.to, toward = Math.sign(trip.to - trip.from) * (trip.k < 0.5 ? 0.31 : -0.31);
       progress = near + toward;
       if (trip.k >= 1) { progress = trip.to; trip = null; }
     } else {
-      /* set off gently, walk, and slow down before the next place */
-      const dt = Math.min(0.1, (now - last) / 1000), T = 0.36, w = 2 / T, x = w * dt, ease = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-      const top = easy(progress) * (1 + 0.35 * Math.max(0, Math.abs(progress - valley.stop) - 1)) * T, left = Math.min(top, Math.max(-top, progress - valley.stop)), goal = progress - left, pull = (speed + w * left) * dt;
-      speed = (speed - w * pull) * ease;
-      progress = goal + (left + pull) * ease;
+      progress = stroll(valley.stop, passed);
     }
-    pace = calm.matches ? 0 : Math.max(Math.min(1, Math.abs(speed) * 2.6), arrive > 0 ? Math.sin(Math.PI * arrive) * 0.55 : 0);
+    pace = calm.matches ? 0 : Math.max(Math.min(1, Math.abs(walk.pace)), arrive > 0 ? Math.sin(Math.PI * arrive) * 0.55 : 0);
     if (trip) pace = Math.sin(Math.PI * trip.k) ** 0.7;
     if (pace < 0.03) pace = 0;
     dirty = false;
@@ -826,6 +907,7 @@ async function start() {
     clock.begin();
     draw(calm.matches ? 6 : now / 1000);
     clock.end();
+    feelMove(passed);
     work += (performance.now() - begun - work) * 0.05;
     flown = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     window.drawn = (window.drawn || 0) + 1;
