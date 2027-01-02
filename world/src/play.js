@@ -2,7 +2,7 @@
    picture theatre, the pages adrift on the stream, the wind bells, the sky lantern. Nothing here is labelled; things invite by moving. Each is also
    a real button with a name, so a keyboard and a screen reader can do all of it. */
 import * as THREE from 'three';
-import { material, footing, splash, streamX, streamHalf, STATIONS } from './shared.js';
+import { material, footing, splash, streamX, streamHalf, STATIONS, breath } from './shared.js';
 import { solid, glow, over } from './props.js';
 import { makeFox, patch } from './fox.js';
 import { makeBook } from './book.js';
@@ -49,7 +49,7 @@ const paperbits = () => material(
      vec3 n = mat3(instanceMatrix)*vec3(0.,0.,1.); vC *= .82 + .24*abs(n.y); gl_Position = projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); }`,
   `flat in vec3 vC; out vec4 o; void main(){ o = vec4(min(vC,1.), 1.); }`, {}, { side: THREE.DoubleSide });
 
-export function play(tale, gltf, stops, { calm, still, small, grid }) {
+export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   const root = document.documentElement, valley = window.valley;
   const toy = solid([1, 1, 1], { CLEAN: 1 }), lit = glow();
   const piece = (name, mat = toy) => {
@@ -90,9 +90,10 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
   };
 
   /* ================= the fox, and the rest of the wildlife ================= */
-  const fox = makeFox(gltf.fox, { calm, small });
+  const fox = await makeFox(gltf.fox, { calm, small });
   fox.walks = !still;   /* a still picture finds it sitting there */
   movers.add(fox.group, fox.coat, fox.shade);
+  await breath();
   const life = wild(gltf, stops, { calm, small, grid });
   movers.add(life.group);
   const pet = spot('*', fox.group, [0, 0.62, 0.1], [0.45, 0.62], 'Pat the fox', () => {
@@ -101,12 +102,14 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
   });
 
   /* ================= About: the storybook on the stump ================= */
+  await breath();
   const nook = stand('about'), book = makeBook(gltf, { calm });
   nook.add(book.group);
   const ahead = spot('about', book.group, [0.72, 0, 0], [0.7, 0.62], 'Turn the page', () => book.turn(1), 'page');
   const behind = spot('about', book.group, [-0.72, 0, 0], [0.7, 0.62], 'Turn back a page', () => book.turn(-1), 'page');
 
   /* ================= Projects: the wheel carries their pictures; the window tells of the one you pick ================= */
+  await breath();
   const mill = stand('projects'), wheel = piece('wheel', solid());
   mill.add(wheel);
   wheel.add(piece('wheel_drum', wheel.material));
@@ -174,6 +177,7 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
   document.querySelector('#projects .card').addEventListener('focusin', () => (open = Math.max(open, 0.99)));
 
   /* ================= Games: a picture theatre that shows whatever games the page lists ================= */
+  await breath();
   const cart = stand('games'), reel = [...document.querySelectorAll('#games .game')];
   const curtains = ['curtain_l', 'curtain_r'].map((name, i) => {
     const c = piece(name);
@@ -260,6 +264,7 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
   }
 
   /* ================= Blogs: the posts drift by on the stream; take one up and it is the page itself, still wet ================= */
+  await breath();
   const jetty = stand('blogs');
   const posts = [...document.querySelectorAll('#blogs .posts li')];
   let reading = -1;
@@ -526,13 +531,13 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
     }
   }
   /* what stands or turns here is solid too: the wheel through a whole turn, the curtains, the shutters */
-  function lay(solid) {
+  async function lay(solid) {
     const own = new Set([fox.group, fox.coat, fox.shade, life.group, stream.group, sky]), was = wheel.rotation.z;
     const loose = (o) => { if (o.isInstancedMesh || o.isPoints) return true; for (let p = o; p; p = p.parent) if (own.has(p)) return true; return false; };
-    solid.lay(movers, loose);
-    for (let i = 1; i < 16; i++) { wheel.rotation.z = was + (i / 16) * TAU; solid.lay(wheel); }
+    await solid.lay(movers, loose);
+    for (let i = 1; i < 16; i++) { wheel.rotation.z = was + (i / 16) * TAU; await solid.lay(wheel); }
     wheel.rotation.z = was;
-    life.settle();
+    await life.settle();
   }
   return { group: movers, lay, life, fox, layout, update, ready: Promise.all(loading) };
 }

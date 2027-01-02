@@ -4,7 +4,7 @@
    It follows you from place to place and comes in a moment after you have: at a trot, at a gallop or in leaps. There it sits
    down, watches the pointer, blinks, shakes itself, finds things to do (ACTS), and has several answers to a pat. */
 import * as THREE from 'three';
-import { U, material, height, footing, rng, smooth, STATIONS, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
+import { U, material, height, footing, rng, smooth, STATIONS, NOISE_GLSL, LIGHT_GLSL, breath } from './shared.js';
 import { hand } from './touch.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -51,10 +51,11 @@ function young(pos) {
 const HEAD = 1.13;   /* and a big head on it */
 
 /* which four bones carry each point, and how much */
-function weigh(pos) {
+async function weigh(pos) {
   const n = pos.length / 3, bone = new Uint8Array(n * 4), weight = new Float32Array(n * 4), best = new Float32Array(4), who = new Uint8Array(4);
   const lines = NAMES.map((k) => { const [, , a, b, r] = BONES[k], d = b.map((v, i) => v - a[i]); return [...a, ...d, d[0] * d[0] + d[1] * d[1] + d[2] * d[2], r * r]; });
   for (let i = 0; i < n; i++) {
+    if (i % 2048 === 0) await breath();
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
     best.fill(0);
     for (let j = 0; j < COUNT; j++) {
@@ -143,12 +144,13 @@ function groom(x, y, z, nx, ny, nz) {
 }
 
 /* sows n locks over the skin, closer where they are shorter */
-function locks(pos, idx, normal, n) {
+async function locks(pos, idx, normal, n) {
   const R = rng(77), T = idx.length / 3, sums = new Float32Array(T), v = new THREE.Vector3(), N = new THREE.Vector3();
   const at = (i, out, from) => out.set(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]);
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), E = new THREE.Vector3(), F = new THREE.Vector3();
   let sum = 0;
   for (let t = 0; t < T; t++) {
+    if (t % 1024 === 0) await breath();
     at(idx[t * 3], A, pos); at(idx[t * 3 + 1], B, pos); at(idx[t * 3 + 2], C, pos);
     const area = E.subVectors(B, A).cross(F.subVectors(C, A)).length();
     N.copy(E).normalize();
@@ -165,6 +167,7 @@ function locks(pos, idx, normal, n) {
     look.set([wide, lift, i < n ? (i + 0.5) / n : 0, kind], i * 4);
   };
   for (let i = 0; i < n; i++) {
+    if (i % 1024 === 0) await breath();
     const want = R() * sum;
     let lo = 0, hi = T - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (sums[mid] < want) lo = mid + 1; else hi = mid; }
@@ -190,9 +193,12 @@ function locks(pos, idx, normal, n) {
   /* Those that show from furthest off come first (furMaterial thins them out with distance), so that only as many need be
      drawn as can be seen from where you are. far: how far off each still shows, for a fox of size 1. */
   const until = Float32Array.from({ length: all }, (_, i) => (look[i * 4 + 3] > 0.5 ? 1e9 : (look[i * 4] / (0.00105 * 2.1)) * (1.28 / look[i * 4 + 2]) ** (1 / 1.45)));
+  await breath();
   const order = Uint32Array.from({ length: all }, (_, i) => i).sort((p, q) => until[q] - until[p] || p - q);
   const sorted = (from, size) => { const to = new Float32Array(from.length); order.forEach((i, k) => { for (let c = 0; c < size; c++) to[k * size + c] = from[i * size + c]; }); return to; };
+  await breath();
   const rest = sorted(root, 3);
+  await breath();
   return { root: rest, seat: young(rest), norm: sorted(norm, 3), dir: sorted(dir, 3), look: sorted(look, 4), far: sorted(until, 1), n: all };
 }
 
@@ -470,7 +476,7 @@ const ACTS = {
 };
 const IDLE = ['stretch', 'lick', 'sniff', 'scratch', 'chase', 'wave', 'pounce', 'nap'], GAITS = ['trot', 'gallop', 'bounce'];
 
-export function makeFox(data, { calm, small }) {
+export async function makeFox(data, { calm, small }) {
   const group = new THREE.Group(), rig = new THREE.Group(), coat = new THREE.Group();   /* coat: what is placed bone by bone, straight in the valley */
   group.add(rig);
   /* ---- bones ---- */
@@ -495,16 +501,16 @@ export function makeFox(data, { calm, small }) {
   skin.setAttribute('aRest', new THREE.BufferAttribute(pos, 3));
   skin.setIndex(new THREE.BufferAttribute(idx, 1));
   skin.computeVertexNormals();
-  const carry = (g, points, Kind) => { const [b, w] = weigh(points); g.setAttribute('aBone', new Kind(b, 4)); g.setAttribute('aWeight', new Kind(w, 4)); };
-  carry(skin, pos, THREE.BufferAttribute);
-  const sown = locks(pos, idx, skin.attributes.normal.array, small ? 24000 : 70000), lock = new THREE.InstancedBufferGeometry(), blade = [], tri = [];
+  const carry = async (g, points, Kind) => { const [b, w] = await weigh(points); g.setAttribute('aBone', new Kind(b, 4)); g.setAttribute('aWeight', new Kind(w, 4)); };
+  await carry(skin, pos, THREE.BufferAttribute);
+  const sown = await locks(pos, idx, skin.attributes.normal.array, small ? 24000 : 70000), lock = new THREE.InstancedBufferGeometry(), blade = [], tri = [];
   const ROWS = 5;
   for (let i = 0; i <= ROWS; i++) blade.push(-1, i / ROWS, 0, 1, i / ROWS, 0);
   for (let i = 0; i < ROWS; i++) tri.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   lock.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3));
   lock.setIndex(tri);
   for (const [k, from, n] of [['aRoot', 'seat', 3], ['aRest', 'root', 3], ['aNorm', 'norm', 3], ['aDir', 'dir', 3], ['aLook', 'look', 4]]) lock.setAttribute(k, new THREE.InstancedBufferAttribute(sown[from], n));
-  carry(lock, sown.root, THREE.InstancedBufferAttribute);
+  await carry(lock, sown.root, THREE.InstancedBufferAttribute);
   lock.instanceCount = sown.n;
   const ball = new THREE.Sphere(), pelt = new THREE.Mesh(lock, furMaterial(uniforms));   /* ball: the room it takes up, with its brush flying */
   for (const m of [new THREE.Mesh(skin, skinMaterial(uniforms)), pelt]) { m.boundingSphere = ball; coat.add(m); }

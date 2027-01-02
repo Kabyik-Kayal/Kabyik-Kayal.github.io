@@ -1,7 +1,7 @@
 /* Life that goes on whether or not anyone is looking: ducks with their young, carp that jump, small birds that hop about
    and fly off when you come near, a flock over the mountains, chimney smoke, pinwheels in the wind. */
 import * as THREE from 'three';
-import { material, rng, height, splash, streamX, streamHalf, shore, footing, STATIONS, HOUSE, fbm } from './shared.js';
+import { material, rng, height, splash, streamX, streamHalf, shore, footing, STATIONS, HOUSE, fbm, breath } from './shared.js';
 import { solid, puffs } from './props.js';
 import { patch } from './fox.js';
 import { hand, passes } from './touch.js';
@@ -69,10 +69,11 @@ export function wild(gltf, stops, { calm, small, grid }) {
   const posts = STATIONS.find((k) => k.id === 'blogs'), eddies = [[-0.3, -2.45], [0.12, -4.2], [-0.35, -6.1]].map(([x, z]) => inPlace('blogs', x, 0, z));
   const lane = (x, z) => Math.abs(z - posts.z) < 5.6 && Math.abs(x - (streamX(z) + streamHalf(z) - 1.75 - 1.15 * Math.exp(-((z - posts.z) ** 2) / 2.6))) < 1.0;
   const open = (x, z, r) => wet(x, z, r) && !lane(x, z) && !(small && eddies.some((e) => Math.hypot(e.x - x, e.z - z) < 1.1));
-  function settle() {
+  async function settle() {
     for (const f of families) {
       const ring = Array.from({ length: ROUND }, (_, i) => swim(f, (i / ROUND) * Math.PI * 2, new THREE.Vector3()).clone());
       for (let pass = 0; pass < 240; pass++) {
+        await breath();
         let bad = 0;
         for (const p of ring) {
           if (open(p.x, p.z, 0.36)) continue;
@@ -95,7 +96,7 @@ export function wild(gltf, stops, { calm, small, grid }) {
       f.gap = (0.3 / far[ROUND]) * Math.PI * 2;
       f.pace = 15 / far[ROUND];
     }
-    for (const b of flying.list) flying.ways(b);
+    for (const b of flying.list) { await breath(); flying.ways(b); }
   }
   const round = (f, t, out) => {
     if (!f.ring) return swim(f, t, out);

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { U, SUN, SKY_BOX, material, cut, small } from './shared.js';
+import { U, SUN, SKY_BOX, material, cut, small, breath } from './shared.js';
 import { ground, sky, woodland } from './land.js';
 import { massif, forestRidge } from './mountains.js';
 import { clouds, skyName } from './clouds.js';
@@ -338,7 +338,7 @@ function resize() {
   strain = [];
   if (shape) {
     things.layout(shape);
-    if (U.uShadow.value) { castShadows(); openSky(renderer, scene, caster, { small, rest }); }
+    if (U.uShadow.value) { castShadows(); openSky(renderer, scene, caster, { small, rest: () => rest(40) }); }
   }
 }
 
@@ -586,7 +586,7 @@ function castShadows() {
   shadowReach(renderer, shadowTarget.depthTexture, SHADOW);
 }
 
-const rest = async (ms = 40) => { await finished(); await new Promise((r) => setTimeout(r, ms)); };
+const rest = async (ms = 8) => { await finished(); await new Promise((r) => setTimeout(r, ms)); };
 
 /* the washes on the opening page follow what has come */
 const arrived = (part) => valley.arrived?.(part);
@@ -614,10 +614,12 @@ async function start() {
   coming.catch(() => {});   /* heard of below, where it is waited for */
   /* the land needs nothing of what is still on its way, so it is laid out meanwhile */
   for (const [mat, to] of [[shadeMat, sceneTarget], [softMat, sceneTarget], [brightMat, sceneTarget], [blurMat, sceneTarget], [inkMat, sceneTarget], [lastMat, null], ...(small ? [] : [[growMat, null]])]) { quad.material = mat; renderer.setRenderTarget(to); renderer.compile(post, postCam); }
+  await breath();
   gouache(renderer);
   drifts(renderer);
+  await breath();
   const woods = woodland();
-  for (const part of stays(add(ground(), 2)).children) part.renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
+  for (const part of stays(add(await ground(), 2)).children) part.renderOrder = 3;   /* after all that stands on it, so only what shows of it is painted */
   const above = add(sky(), 2);
   above.renderOrder = 5;
   above.userData.stays = true;
@@ -625,41 +627,50 @@ async function start() {
   stays(add(await massif(), 2, 2));
   await rest();
   stays(add(forestRidge(), 2, 2));
+  await breath();
   stays(add(farTrees(woods), 2, 2));
+  await breath();
   treePictures(renderer);
   add(await clouds(renderer, rest), 2);
   await rest();
-  stays(add(grass(DETAIL), 1, 1));
+  stays(add(await grass(DETAIL), 1, 1));
   await rest();
-  stays(add(tufts(DETAIL), 1, 1));
+  stays(add(await tufts(DETAIL), 1, 1));
+  await breath();
   compile();
 
   const [gltf, anchors, fox] = await coming;
   gltf.fox = fox;
   draco.dispose();
-  const built = props(gltf, anchors, DETAIL);
+  const built = await props(gltf, anchors, DETAIL);
   stays(add(built.group, 0));
   grid = solids();
-  grid.lay(built.group, (o) => o.userData.flat);
+  await grid.lay(built.group, (o) => o.userData.flat);
+  await breath();
   grid.crowns(built.clumps, woods);
   arrived(0.4);
   await rest();
   add(water(built.foam, mirrorTarget.texture, mirrorM), 1).renderOrder = 4;
-  stays(add(flowers(DETAIL, built.potted), 1));
-  add(petals(built.clumps, grid), 1);
+  stays(add(await flowers(DETAIL, built.potted), 1));
+  add(await petals(built.clumps, grid), 1);
+  await breath();
   add(butterflies(homes(), grid), 1);
   air = breeze();
   add(air.group, 1);
+  await breath();
   compile();
   arrived(0.6);
   await rest();
   /* the boards are painted with the page's lettering, so wait for it (but not for ever) */
   await Promise.race([Promise.all(['Kaisei Decol', 'Zen Maru Gothic'].map((f) => document.fonts.load(`700 40px "${f}"`))).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
-  title = skyName(renderer, document.querySelector('#hero h1').textContent.trim(), '"Kaisei Decol", Georgia, serif');
+  title = await skyName(renderer, document.querySelector('#hero h1').textContent.trim(), '"Kaisei Decol", Georgia, serif');
   add(title.mesh, 1);
   valley.load = (map) => renderer.initTexture(map);
-  tale = story(stops, { uDepth, uRes, uNear, uFar }, gltf);
-  things = play(tale, gltf, stops, { calm, still, small, grid });
+  const words = await story(stops, { uDepth, uRes, uNear, uFar }, gltf);
+  things = await play(words, gltf, stops, { calm, still, small, grid });
+  resize();   /* the boards must know how large they will be seen */
+  await words.prepare(size[0], size[1]);
+  tale = words;
   scene.add(tale.group, things.group);
 
   arrived(0.7);
@@ -667,12 +678,13 @@ async function start() {
   resize();
   scene.updateMatrixWorld(true);
   if (!sights(firm, await list) && still) console.warn('assets/sight.json is of another valley: make it anew (world/blender/sight.js)');
-  grid.lay(tale.group);
-  things.lay(grid);
-  mirrored = [...built.group.children, ...tale.group.children].map((thing) => {
+  await grid.lay(tale.group);
+  await things.lay(grid);
+  for (const thing of [...built.group.children, ...tale.group.children]) {
+    await breath();
     const own = thing.children[0]?.boundingSphere, ball = own ? own.clone() : new THREE.Box3().setFromObject(thing).getBoundingSphere(new THREE.Sphere());   /* a tree's leaves already know theirs */
-    return { thing, ball };
-  });
+    mirrored.push({ thing, ball });
+  }
   things.group.traverse((thing) => { if (thing.userData.ball) mirrored.push({ thing, ball: thing.userData.ball }); });
   /* the opening page never stops for the shaders: the last of them are waited for here */
   compile();

@@ -1,6 +1,6 @@
 /* Far country: eroded ranges baked by blender/erode.mjs and painted in flat planes, and a wooded ridge in front. */
 import * as THREE from 'three';
-import { material, parted, rng, smooth, small, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
+import { material, parted, rng, smooth, small, NOISE_GLSL, LIGHT_GLSL, breath } from './shared.js';
 
 /* gradient noise, smoother than value noise so ridges do not follow the grid */
 const perm = new Uint8Array(512);
@@ -82,6 +82,7 @@ export async function massif() {
   /* normals, sun and water at full resolution, so the painted planes stay crisp whatever the mesh does */
   const data = new Uint8Array(N * 4);
   for (let j = 0; j < H; j++) {
+    if (j % 16 === 0) await breath();
     for (let i = 0; i < W; i++) {
       const k = j * W + i, dx = (h(i + 1, j) - h(i - 1, j)) / (2 * CELL), dz = (h(i, j + 1) - h(i, j - 1)) / (2 * CELL), len = Math.hypot(dx, 1, dz);
       data.set([128 - (dx / len) * 127, 128 - (dz / len) * 127, sun[k], flow[k]], k * 4);
@@ -94,9 +95,11 @@ export async function massif() {
   const wide = small ? 2 : 1, cols = (W - 1) / wide, rows = (H - 1) / 2;
   const pos = new Float32Array((cols + 1) * (rows + 1) * 3), idx = [];
   for (let j = 0; j <= rows; j++) {
+    if (j % 16 === 0) await breath();
     for (let i = 0; i <= cols; i++) pos.set([X0 + i * wide * CELL, h(i * wide, j * 2), Z0 + j * 2 * CELL], (j * (cols + 1) + i) * 3);
   }
   for (let j = 0; j < rows; j++) {
+    if (j % 16 === 0) await breath();
     for (let i = 0; i < cols; i++) {
       const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, e = c + 1;
       if (Math.max(pos[a * 3 + 1], pos[b * 3 + 1], pos[c * 3 + 1], pos[e * 3 + 1]) < -1.5) continue;
