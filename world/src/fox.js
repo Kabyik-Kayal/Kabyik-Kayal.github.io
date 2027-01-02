@@ -817,7 +817,7 @@ export async function makeFox(data, { calm, small }) {
   }
   const seated = () => !way || along >= way.long - 0.02;
 
-  /* rest: for how many seconds the view has been still; off: how far it is from the nearest place (1: as far as the next) */
+  /* rest: for how many seconds the view has been still, at a place or not far from it; off: how far it is from the nearest place (1: as far as the next) */
   function update(id, t, dt, target, rest = 9, off = 0) {
     const still = calm.matches;
     if (!placed || (walkless() && (still || place !== id))) { settle(id); placed = true; }
@@ -834,7 +834,7 @@ export async function makeFox(data, { calm, small }) {
         heading = Math.atan2(v0.x, v0.z);
       }
     }
-    const stays = walkless() || (place === id && off < 0.1);
+    const stays = walkless() || (place === id && (off < 0.1 || rest > WAIT));
     if (way && !stays && along <= 0) away = true;
     if (away && stays && way) { away = false; fresh = true; }   /* you turned back */
     coat.visible = group.visible = shade.visible = !away;
