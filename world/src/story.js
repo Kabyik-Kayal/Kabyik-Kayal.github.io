@@ -563,7 +563,8 @@ export async function story(stops, post, gltf) {
       p.cssW = p.w * zoom;
       p.cssH = p.h * zoom;
       p.words?.size(p.cssW * post.uRes.value.x / w * 1.5);
-      Object.assign(p.el.style, { width: `${p.cssW}px`, height: `${p.cssH}px`, fontSize: `${16 * zoom * (p.type || 1)}px` });
+      Object.assign(p.el.style, { width: `${p.cssW}px`, height: `${p.cssH}px` });
+      p.el.style.setProperty('--type', `${16 * zoom * (p.type || 1)}px`);   /* only for the valley: the page has sizes of its own */
     }
   }
 

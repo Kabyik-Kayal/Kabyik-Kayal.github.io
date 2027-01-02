@@ -211,7 +211,7 @@ footer { margin-top: 8px; padding-top: 10px; border-top: 2px dashed rgba(74, 46,
 .plain .tabs, .plain .title .actions { display: none; }
 .plain .title { text-shadow: none; }
 .plain .trail { background: rgba(253, 245, 228, .94); border-radius: 18px; padding-bottom: 2px; text-shadow: none; }
-.plain [data-surface] { transform: none !important; width: auto !important; height: auto !important; font-size: inherit !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: auto !important; }
+.plain [data-surface] { transform: none !important; width: auto !important; height: auto !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: auto !important; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -227,7 +227,7 @@ footer { margin-top: 8px; padding-top: 10px; border-top: 2px dashed rgba(74, 46,
 .js:not(.ready):not(.plain) section .card { visibility: hidden; }
 html.world:not(.plain) section .card, html.world:not(.plain) #about .card { width: auto; max-width: none; margin: 0; padding: 0; border: 0; border-image: none; background: none; opacity: 1; transform: none; transition: none; isolation: auto; font-size: inherit; line-height: inherit; }
 html.world:not(.plain) .card::before { display: none; }
-html.world:not(.plain) [data-surface] { position: fixed; z-index: 2; left: 0; top: 0; display: flex; flex-direction: column; justify-content: center; margin: 0; max-width: none; overflow: hidden; border: 0; border-image: none; border-radius: 0; background: none; line-height: 1.45; opacity: 0; transform-origin: 0 0; transition: none; animation: none; will-change: transform; }
+html.world:not(.plain) [data-surface] { font-size: var(--type) !important; position: fixed; z-index: 2; left: 0; top: 0; display: flex; flex-direction: column; justify-content: center; margin: 0; max-width: none; overflow: hidden; border: 0; border-image: none; border-radius: 0; background: none; line-height: 1.45; opacity: 0; transform-origin: 0 0; transition: none; animation: none; will-change: transform; }
 html.world:not(.plain) [data-surface] h2 { align-self: flex-start; margin: 0; font-size: 2em; }
 html.world:not(.plain) [data-surface] h2::after { left: -.25em; right: -.7em; bottom: -.03em; height: .45em; }
 html.world:not(.plain) [data-surface] .where { margin: 0 0 .7em; font-size: .85em; }
