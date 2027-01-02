@@ -983,6 +983,7 @@ export async function makeFox(data, { calm, small }) {
     hop: () => { if (hop > 0.7 && !away) { hop = 0; spins = true; act = null; } },
     shake: () => { shake = 0; },
     act: (name) => begin(name),
+    stay: () => { placed = false; },   /* it is found sitting where you are */
     layout: (next) => { if (shape !== next) paths.clear(); shape = next; placed = false; },
     get here() { return !away && seated(); },
     get moving() { return speed > 0.5; },
