@@ -304,7 +304,7 @@ function walked(stop) {
 /* and the page gets as long between two places as the way there takes: VIEWS screens for every second */
 const VIEWS = 0.74;
 function spread() {
-  if (still || calm.matches) return;
+  if (still || calm.matches || root.classList.contains('plain')) return;   /* read as a page it has its own length, and must not move under the reader */
   measure();
   const all = document.querySelectorAll('main > section'), at = valley.stop;
   ways.forEach((way, i) => all[i].style.setProperty('--way', `${Math.round(Math.max(0.6, (way[PARTS] - way[0]) * VIEWS - 1) * 100)}vh`));
@@ -872,18 +872,22 @@ async function start() {
   }
 
   /* a phone says so each time its address bar comes or goes, though the picture keeps its size */
-  addEventListener('resize', () => { if (measured().some((v, i) => v !== size[i])) { resize(); spread(); } dirty = true; });
+  const refit = () => { if (measured().some((v, i) => v !== size[i])) { resize(); spread(); } dirty = true; };
+  addEventListener('resize', () => { if (!root.classList.contains('plain')) refit(); });
   valley.listeners.push(() => (dirty = true));
   valley.poke = () => (dirty = true);
   let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, slow = 0, late = false, flown = null, even = false, work = 4;   /* even: a device that cannot walk at 60 a second keeps an even 30 */
-  let rested = 0, raised = 0;
+  let rested = 0, raised = 0, left = false;   /* left: for the plain page */
   const beats = [];
   spread();
   progress = walked(valley.stop);
   const clock = gpuClock();
   const loop = (now) => {
     requestAnimationFrame(loop);
-    if (document.hidden || root.classList.contains('plain')) { last = now; return; }
+    const plain = root.classList.contains('plain');
+    left ||= plain;
+    if (document.hidden || plain) { last = now; return; }
+    if (left) { left = false; refit(); spread(); }   /* back again, and the window may be another */
     clock.read();
     /* how often this screen refreshes */
     if (now - before < 60) beats.push(now - before);
