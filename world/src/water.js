@@ -62,6 +62,9 @@ export function water(foam, reflection, mirrorMatrix) {
       for(int i=0;i<13;i++){
         vec2 d = p - uStone[i].xy;
         float r = length(d*vec2(1.,d.y>0.?.45:1.)) - uStone[i].z;   /* wake drawn out downstream */
+        #ifdef SPARE
+        if(r > 1.5) continue;
+        #endif
         h += sin(r*13. - uTime*6.)*exp(-max(r,0.)*2.6)*.16;
       }
       for(int i=0;i<10;i++){   /* rings spreading from whatever touched the water */
