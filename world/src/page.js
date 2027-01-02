@@ -249,6 +249,11 @@
       stay(at);
     }, 1000);
 
+    /* on paper it is always the page */
+    let printing = null;
+    addEventListener('beforeprint', () => { if (!root.classList.contains('plain')) { printing = valley.stop; root.classList.add('plain'); } });
+    addEventListener('afterprint', () => { if (printing === null) return; root.classList.remove('plain'); valley.keep(printing); printing = null; });
+
     /* music: as before, it starts on the first interaction unless it was switched off */
     const audio = document.getElementById('bgm'), music = document.getElementById('music');
     audio.volume = 0.3;
