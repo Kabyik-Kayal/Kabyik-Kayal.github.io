@@ -25,7 +25,18 @@ export function carve(g, w, h, write, { wood, deep = 6, floor = [0.50, 0.40, 0.3
   const c = document.createElement('canvas'), q = pen(c);
   c.width = w; c.height = h;
   write(q);
-  const mask = q.getImageData(0, 0, w, h).data, f = new Float64Array(w * h), m = Math.max(w, h), d = new Float64Array(m), v = new Int32Array(m), z = new Float64Array(m + 1);
+  const all = q.getImageData(0, 0, w, h).data;
+  /* most of a board has no letters on it: only the part that has is worked on, with room round it for the far lip. Where they
+     come close to its rim it is taken as a whole */
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (all[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  if (x1 < 0) return;
+  const room = Math.ceil(deep) + 4, W = w, H = h;
+  x0 -= room; x1 += room; y0 -= room; y1 += room;
+  if (x0 < 0 || x1 >= w) { x0 = 0; x1 = w - 1; }
+  if (y0 < 0 || y1 >= h) { y0 = 0; y1 = h - 1; }
+  w = x1 - x0 + 1; h = y1 - y0 + 1;
+  const mask = q.getImageData(x0, y0, w, h).data, f = new Float64Array(w * h), m = Math.max(w, h), d = new Float64Array(m), v = new Int32Array(m), z = new Float64Array(m + 1);
   for (let i = 0; i < f.length; i++) f[i] = mask[i * 4 + 3] > 127 ? 1e12 : 0;
   for (let x = 0; x < w; x++) spread(f, h, x, w, d, v, z);
   for (let y = 0; y < h; y++) spread(f, w, y * w, 1, d, v, z);
@@ -37,15 +48,15 @@ export function carve(g, w, h, write, { wood, deep = 6, floor = [0.50, 0.40, 0.3
     for (let i = w; i < f.length - w; i++) cut[i] = (tmp[i - w] + 2 * tmp[i] + tmp[i + w]) / 4;
   }
   const low = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : Math.min(deep, cut[y * w + x]));
-  c.getContext('2d').clearRect(0, 0, w, h);
-  q.drawImage(wood, 0, 0, w, h);
-  const skin = q.getImageData(0, 0, w, h).data, pic = g.createImageData(w, h), o = pic.data, [lx, ly] = sun;
+  c.getContext('2d').clearRect(0, 0, W, H);
+  q.drawImage(wood, 0, 0, W, H);
+  const skin = q.getImageData(x0, y0, w, h).data, pic = g.createImageData(w, h), o = pic.data, [lx, ly] = sun;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, j = i * 4, a = mask[j + 3] / 255;
     /* the far lip, worn smooth, catches a line of light */
     const nx = Math.round(x + lx * deep * 0.34), ny = Math.round(y + ly * deep * 0.34), lip = nx >= 0 && ny >= 0 && nx < w && ny < h ? (mask[(ny * w + nx) * 4 + 3] / 255) * (1 - a) : 0;
     if (a < 0.004 && lip < 0.004) continue;
-    const here = low(x, y), gx = (low(x + 1, y) - low(x - 1, y)) / 2, gy = (low(x, y + 1) - low(x, y - 1)) / 2, n = Math.hypot(gx, gy, 0.8);
+    const here = low(x, y), gx = (low(x + 1, y) - low(x - 1, y)) / 2, gy = (low(x, y + 1) - low(x, y - 1)) / 2, n = Math.sqrt(gx * gx + gy * gy + 0.64);
     let shade = 0;
     for (let s = 1; s <= 4; s++) { const r = deep * 0.42 * s; shade = Math.max(shade, Math.min(1, Math.max(0, (here - low(Math.round(x + lx * r), Math.round(y + ly * r)) - r * 0.62) / (deep * 0.22)))); }
     const lit = Math.max(0, (gx * lx + gy * ly + 0.8 * 0.72) / n) * (1 - 0.85 * shade), k = (leaf ? 0.34 : 0.30) + 1.12 * lit, glint = leaf ? Math.max(0, lit - 0.78) * 2.4 : 0;
@@ -56,5 +67,5 @@ export function carve(g, w, h, write, { wood, deep = 6, floor = [0.50, 0.40, 0.3
     }
     o[j + 3] = 255 * Math.min(1, a + lip * 0.55);
   }
-  g.putImageData(pic, 0, 0);
+  g.putImageData(pic, x0, y0);
 }
