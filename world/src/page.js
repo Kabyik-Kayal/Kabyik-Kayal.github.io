@@ -50,6 +50,7 @@
     let done = 0;
     /* how much has arrived, 0 to 1 */
     valley.arrived = (part) => {
+      valley.part = part;
       const n = Math.min(blots.length, Math.floor(part * blots.length + 0.001));
       while (done < n) { blots[done].forEach((e) => e.classList.add('on')); done++; }
     };
@@ -233,6 +234,21 @@
       stay(at);
     };
 
+    /* The valley can be long in coming, or never come. After a few seconds the book is held out, and after a while the page opens
+       by itself; the valley goes on arriving behind it. Only what is seen counts as waiting. Once its parts are here it is only
+       being built, and gets twice the time */
+    let waited = 0;
+    const waiting = setInterval(() => {
+      if (root.classList.contains('ready') || root.classList.contains('plain')) return clearInterval(waiting);
+      if (document.hidden) return;
+      waited++;
+      if (waited >= 4) root.classList.add('slow');
+      if (waited < (valley.part >= 0.4 ? 30 : 15)) return;
+      const at = Math.round(valley.stop);
+      root.classList.add('plain');
+      stay(at);
+    }, 1000);
+
     /* music: as before, it starts on the first interaction unless it was switched off */
     const audio = document.getElementById('bgm'), music = document.getElementById('music');
     audio.volume = 0.3;
@@ -252,6 +268,7 @@
       if (audio.paused) { on = true; play(); } else { on = false; audio.pause(); }
       store.set('bgm-muted', String(!on));
       showMusic();
+      changed();   /* the stream and the mill fall silent with it */
     });
     audio.addEventListener('pause', showMusic);
 
@@ -273,7 +290,6 @@
       }
       send.disabled = false;
     });
-      changed();   /* the stream and the mill fall silent with it */
 
     document.getElementById('year').textContent = new Date().getFullYear();
   });

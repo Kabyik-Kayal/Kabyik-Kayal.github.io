@@ -707,6 +707,6 @@ export async function story(stops, post, gltf) {
   /* the sections change height now; stay with the one being looked at */
   const at = Math.round(valley.stop || 0);
   root.classList.add('world');
-  if (at) scrollTo({ top: document.querySelectorAll('main > section')[at].offsetTop, behavior: 'instant' });
+  if (at && !root.classList.contains('plain')) scrollTo({ top: document.querySelectorAll('main > section')[at].offsetTop, behavior: 'instant' });
   return { group, prepare, layout, update, place, nudge, gust, ready: Promise.all(posters.map((k) => k.ready)) };
 }
