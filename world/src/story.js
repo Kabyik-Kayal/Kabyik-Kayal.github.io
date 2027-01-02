@@ -275,10 +275,10 @@ const STAGES = [
     tall: { W: 430, H: 712, parts: () => bells({ cols: [3, 3], w: 134, h: 40, bell: 33, W: 424, top: 40, row: 76, jitter: 0, chain: true, type: 1.06 }) },
   },
   { id: 'contact',
-    wide: { W: 860, H: 610, ropes: [[-60, 378, 12, 58], [-60, 378, 250, 58]],
-      parts: () => [...friends((i) => { const r = Math.floor(i / 3), x = 20 + (i % 3) * 139; return { x: x - 65, y: 12 + r * 238 + sag(x, -60, 378, 58), w: 130, h: 168 }; }),
+    wide: { W: 860, H: 610, ropes: [[-60, 383, 12, 58], [-60, 383, 250, 58]], canes: { at: [-60], long: 720 }, stile: 392,
+      parts: () => [...friends((i) => { const r = Math.floor(i / 3), x = 20 + (i % 3) * 139; return { x: x - 65, y: 12 + r * 238 + sag(x, -60, 383, 58), w: 130, h: 168 }; }),
         { sel: '#contact .sheet', x: 400, y: 0, w: 460, h: 600, kind: 'paper', letter: true, type: 1.26 }] },
-    tall: { W: 374, H: 682, ropes: [[-40, 414, -34, 24], [-40, 414, 78, 24]],
+    tall: { W: 374, H: 682, ropes: [[-40, 414, -34, 24], [-40, 414, 78, 24]], canes: { at: [-40, 414], long: 860 },
       parts: () => [...friends((i) => { const r = Math.floor(i / 3), x = 62 + (i % 3) * 125; return { x: x - 50, y: -34 + r * 112 + sag(x, -40, 414, 24), w: 100, h: 112 }; }),
         { sel: '#contact .sheet', x: 4, y: 206, w: 366, h: 452, kind: 'paper', letter: true, type: 1.14 }] },
   },
@@ -497,15 +497,21 @@ export async function story(stops, post, gltf) {
     s.belfry = null;
     if (s.stage.id === 'skills') arbor(s);
 
-    /* the slack ropes the lanterns hang from, and the cane that holds their far end */
+    /* the slack ropes the lanterns hang from, wound twice round a cane at each end, or round the stile of the letter's frame */
+    const turns = [], wound = (x, y, r, z) => { for (const d of [-2.2, 2.2]) turns.push(new THREE.TorusGeometry(r, 2, 6, 18).rotateX(Math.PI / 2).translate(...px(x, y + d), z)); };
     for (const [x0, x1, y, deep] of L.ropes || []) {
       const points = Array.from({ length: 13 }, (_, i) => { const x = x0 + ((x1 - x0) * i) / 12; return new THREE.Vector3(...px(x, y + sag(x, x0, x1, deep)), 0); });
       add(board, once(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 30, 2, 6)), mats.dark);
+      for (const x of L.canes.at) wound(x, y, 7.4, 0);
+      if (L.stile) wound(L.stile, y, 10.6, -9);
     }
     if (L.ropes) {
-      const cane = add(board, POLE, mats.dark), [x, y] = px(L.ropes[0][0], L.ropes[0][2] - 20);
-      cane.scale.set(13, 700, 13);
-      cane.position.set(x, y - 350, 0);
+      for (const at of L.canes.at) {
+        const cane = add(board, POLE, mats.dark), [x, y] = px(at, L.ropes[0][2] - 20);
+        cane.scale.set(13, L.canes.long, 13);   /* long enough to stand in the ground */
+        cane.position.set(x, y - L.canes.long / 2, 0);
+      }
+      add(board, once(mergeGeometries(turns)), mats.dark);
     }
   }
 
