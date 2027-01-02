@@ -9,15 +9,16 @@ import { chirp, flutter } from './sound.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ROBIN = 0, BLUETAIL = 1, WHITE_EYE = 2, TIT = 3, LONGTAIL = 4, CRANE = 5;
 
-/* where they like to sit: [place, x, height, z, kind] */
+/* where they like to sit: [place, x, height, z, kind]; and, where the fox comes to sit beside them, the spot they come back to
+   once it has startled them: [x, height, z] */
 const PERCH = [
   ['hero', -1.2, 3.02, 1.27, TIT], ['hero', 1.5, 2.99, 1.27, ROBIN], ['hero', 3.3, 2.6, 1.27, LONGTAIL],
   ['about', 1.55, 0.02, 0.95, ROBIN], ['about', 1.95, 0.02, 0.45, TIT],
   ['projects', 0.5, 4.71, 0.0, LONGTAIL], ['projects', 0.95, 4.702, 0.0, LONGTAIL], ['projects', 1.55, 4.7, 0, BLUETAIL],
-  ['games', 2.0, 0.06, 0.85, WHITE_EYE], ['games', 2.4, 0.5, 0.95, WHITE_EYE], ['games', 1.25, 0.06, 0.95, ROBIN],
-  ['blogs', -0.74, 0.69, 0.2, BLUETAIL], ['blogs', 0.42, 0.33, 1.15, TIT], ['blogs', -0.3, 0.24, 1.4, LONGTAIL],
+  ['games', 2.0, 0.06, 0.85, WHITE_EYE], ['games', 2.4, 0.5, 0.95, WHITE_EYE], ['games', 1.25, 0.06, 0.95, ROBIN, [1.05, 1.105, 0.55]],
+  ['blogs', -0.74, 0.69, 0.2, BLUETAIL, [0.78, 0.686, 0.18]], ['blogs', 0.42, 0.33, 1.15, TIT, [0.74, 2.0, -1.2]], ['blogs', -0.3, 0.24, 1.4, LONGTAIL, [0.55, 0.345, -0.8]],
   ['skills', 2.45, 0.15, 0.35, WHITE_EYE], ['skills', 2.1, 0.14, 0.1, WHITE_EYE], ['skills', 3.55, 0.135, 0.5, TIT],
-  ['contact', 2.65, 1.79, 0.15, LONGTAIL], ['contact', -1.95, 0.138, 0.5, ROBIN], ['contact', -2.75, 0.52, 0.1, BLUETAIL],
+  ['contact', 2.65, 1.79, 0.15, LONGTAIL], ['contact', -1.95, 0.138, 0.5, ROBIN, [1.27, 0.125, 0.3]], ['contact', -2.75, 0.52, 0.1, BLUETAIL],
 ];
 const FLOCK = 9, SIZE = 0.25;
 
@@ -176,12 +177,12 @@ export function birds(gltf, { calm, inPlace, grid }) {
   const high = many(assemble(gltf, [['crane', 0], ['crane_wing', 1]]), feathers([0.07, 0.05, 0.13], 0.70), FLOCK);
   high.pose.array.forEach((_, i, a) => { if (i % 4 === 3) a[i] = CRANE; });
 
-  const list = PERCH.map(([id, x, y, z, kind], nth) => {
+  const list = PERCH.map(([id, x, y, z, kind, then], nth) => {
     const f = flockOf(id), i = f.taken++;
     const home = inPlace(id, x, y, z);
     if (y < 0.05) home.y = height(home.x, home.z);
     f.pose.array[i * 4 + 3] = kind;
-    return { f, i, nth, id, kind, home, at: home.clone(), turn: R() * 6.3, want: 0, tilt: 0, hopAt: -9, next: R() * 4, away: 99, back: 6 + R() * 5,
+    return { f, i, nth, id, kind, home, other: then && { home: inPlace(id, ...then) }, at: home.clone(), turn: R() * 6.3, want: 0, tilt: 0, hopAt: -9, next: R() * 4, away: 99, back: 6 + R() * 5,
       yaw: 0, nod: 0, lookYaw: 0, lookNod: 0, look: R() * 2, tail: 0, flick: 0, phase: R() * 6, open: 0, peck: -9, step: new THREE.Vector3(), was: home.clone() };
   });
   /* a way through the air from where it sits: which way, how it curves, how steeply it climbs. k: seconds since it left */
@@ -207,6 +208,7 @@ export function birds(gltf, { calm, inPlace, grid }) {
     if (!b.ways.length) b.ways = [all.reduce((x, y) => (y.free > x.free ? y : x))];
     return b.ways;
   }
+  const SHY = 1.1;   /* nearer than this the fox is too near */
   function scare(b) {
     b.away = 0;
     b.back = 6 + Math.random() * 6;
@@ -219,7 +221,7 @@ export function birds(gltf, { calm, inPlace, grid }) {
       const good = Math.sin(w.turn + w.bend) * x + Math.cos(w.turn + w.bend) * z - Math.abs(w.climb - 1) * 0.3 - (near < 1.5 ? 3 : 0) + Math.random() * 0.25;
       if (good > best) { best = good; b.out = w; }
     }
-    b.in = b.ways[Math.floor(Math.random() * b.ways.length)];
+    b.in = null;
     chirp(b.kind, hand.side);
     flutter([1, 1, 0.9, 0.95, 0.85][b.kind], hand.side);
   }
@@ -245,8 +247,13 @@ export function birds(gltf, { calm, inPlace, grid }) {
     for (const b of list) {
       b.away += dt;
       const near = b.id === here, p = b.f.pose.array, j = b.i * 4;
-      if (near && b.away > b.back + IN && !still && (passes(b.home) < 0.45 || (fox && fox.at.distanceTo(b.home) < 1.1))) scare(b);
+      if (near && b.away > b.back + IN && !still && (passes(b.home) < 0.45 || (fox && fox.at.distanceTo(b.home) < SHY))) scare(b);
       if (b.away < b.back + IN) {
+        /* out of sight it makes up its mind: back to where it sat, or to its other spot if it has one clear of the fox */
+        if (!b.in && b.away > FAR) {
+          if (b.other && !(fox && fox.at.distanceTo(b.other.home) < SHY)) [b.home, b.ways, b.other] = [b.other.home, ways(b.other), { home: b.home, ways: b.ways }];
+          b.in = b.ways[Math.floor(Math.random() * b.ways.length)];
+        }
         route(b, b.away, b.at);
         route(b, b.away + 0.03, leaving).sub(b.at);
         if (leaving.x || leaving.z) b.turn = Math.atan2(leaving.x, leaving.z);

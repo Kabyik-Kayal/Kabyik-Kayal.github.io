@@ -233,6 +233,27 @@
       stay(at);
     };
 
+    /* The valley can be long in coming, or never come. After a few seconds the book is held out, and after a while the page opens
+       by itself; the valley goes on arriving behind it. Only what is seen counts as waiting. Once its parts are here it is only
+       being built, and gets twice the time. Whoever goes back to the valley before it has come waits anew */
+    let waited = 0;
+    const waiting = setInterval(() => {
+      if (root.classList.contains('ready') || valley.failed) return clearInterval(waiting);
+      if (root.classList.contains('plain')) { waited = 0; root.classList.remove('slow'); return; }
+      if (document.hidden) return;
+      waited++;
+      if (waited >= 4) root.classList.add('slow');
+      if (waited < (valley.part >= 0.4 ? 30 : 15)) return;
+      const at = Math.round(valley.stop);
+      root.classList.add('plain');
+      stay(at);
+    }, 1000);
+
+    /* on paper it is always the page */
+    let printing = null;
+    addEventListener('beforeprint', () => { if (!root.classList.contains('plain')) { printing = valley.stop; root.classList.add('plain'); } });
+    addEventListener('afterprint', () => { if (printing === null) return; root.classList.remove('plain'); valley.keep(printing); printing = null; });
+
     /* music: as before, it starts on the first interaction unless it was switched off */
     const audio = document.getElementById('bgm'), music = document.getElementById('music');
     audio.volume = 0.3;
@@ -252,6 +273,7 @@
       if (audio.paused) { on = true; play(); } else { on = false; audio.pause(); }
       store.set('bgm-muted', String(!on));
       showMusic();
+      changed();   /* the stream and the mill fall silent with it */
     });
     audio.addEventListener('pause', showMusic);
 

@@ -820,6 +820,7 @@ export async function makeFox(data, { calm, small }) {
   /* rest: for how many seconds the view has been still, at a place or not far from it; off: how far it is from the nearest place (1: as far as the next) */
   function update(id, t, dt, target, rest = 9, off = 0) {
     const still = calm.matches;
+    if (still) { hop = shake = 99; again = 0; act = null; }   /* time stands still for it: what it began would never end */
     if (!placed || (walkless() && (still || place !== id))) { settle(id); placed = true; }
     /* once you stand still at a new place it sets out for it; until then it goes its way from the old one */
     if (place !== id && rest > WAIT) {

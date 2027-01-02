@@ -563,7 +563,8 @@ export async function story(stops, post, gltf) {
       p.cssW = p.w * zoom;
       p.cssH = p.h * zoom;
       p.words?.size(p.cssW * post.uRes.value.x / w * 1.5);
-      Object.assign(p.el.style, { width: `${p.cssW}px`, height: `${p.cssH}px`, fontSize: `${16 * zoom * (p.type || 1)}px` });
+      Object.assign(p.el.style, { width: `${p.cssW}px`, height: `${p.cssH}px` });
+      p.el.style.setProperty('--type', `${16 * zoom * (p.type || 1)}px`);   /* only for the valley: the page has sizes of its own */
     }
   }
 
@@ -706,6 +707,6 @@ export async function story(stops, post, gltf) {
   /* the sections change height now; stay with the one being looked at */
   const at = Math.round(valley.stop || 0);
   root.classList.add('world');
-  if (at) scrollTo({ top: document.querySelectorAll('main > section')[at].offsetTop, behavior: 'instant' });
+  if (at && !root.classList.contains('plain')) scrollTo({ top: document.querySelectorAll('main > section')[at].offsetTop, behavior: 'instant' });
   return { group, prepare, layout, update, place, nudge, gust, ready: Promise.all(posters.map((k) => k.ready)) };
 }

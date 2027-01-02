@@ -96,7 +96,7 @@ export function wild(gltf, stops, { calm, small, grid }) {
       f.gap = (0.3 / far[ROUND]) * Math.PI * 2;
       f.pace = 15 / far[ROUND];
     }
-    for (const b of flying.list) { await breath(); flying.ways(b); }
+    for (const b of flying.list) for (const at of [b, b.other]) if (at) { await breath(); flying.ways(at); }
   }
   const round = (f, t, out) => {
     if (!f.ring) return swim(f, t, out);

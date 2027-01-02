@@ -19,7 +19,7 @@ h1, h2, h3 { font-family: var(--title); font-weight: 700; line-height: 1.15; mar
 strong { font-weight: 700; color: var(--ink); background: linear-gradient(transparent 62%, rgba(236, 168, 78, .34) 62%); }
 a { color: var(--red); }
 :focus-visible { outline: 3px dashed var(--pen); outline-offset: 3px; }
-.skip { position: absolute; left: -999px; }
+.skip { position: fixed; left: -999px; }
 .skip:focus { left: 12px; top: 12px; z-index: 20; background: #fdf5e4; padding: 8px 14px; border: 2px solid var(--ink); }
 
 /* the world */
@@ -53,6 +53,11 @@ a { color: var(--red); }
 .plain .open { display: none; }
 .js:not(.plain) .trail, .js:not(.plain) .hangs { transition: opacity 1.2s 2.4s; }
 .js:not(.ready):not(.plain) .trail, .js:not(.ready):not(.plain) .hangs { opacity: 0; transition: none; }
+/* slow to arrive: the book is held out, by name */
+.slow:not(.ready):not(.plain) .hangs { z-index: 950; right: 20px; opacity: 1; transition: opacity .6s; }
+.slow:not(.ready):not(.plain) .chime { display: none; }
+.slow:not(.ready):not(.plain) .view { display: flex; align-items: center; gap: 10px; font: 700 16px var(--title); color: var(--ink); text-shadow: var(--halo); }
+.slow:not(.ready):not(.plain) .view::before { content: 'Read as a page'; }
 
 
 /* the trail: navigation is a path through the stops */
@@ -211,7 +216,7 @@ footer { margin-top: 8px; padding-top: 10px; border-top: 2px dashed rgba(74, 46,
 .plain .tabs, .plain .title .actions { display: none; }
 .plain .title { text-shadow: none; }
 .plain .trail { background: rgba(253, 245, 228, .94); border-radius: 18px; padding-bottom: 2px; text-shadow: none; }
-.plain [data-surface] { transform: none !important; width: auto !important; height: auto !important; font-size: inherit !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: auto !important; }
+.plain [data-surface] { transform: none !important; width: auto !important; height: auto !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: auto !important; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -227,7 +232,7 @@ footer { margin-top: 8px; padding-top: 10px; border-top: 2px dashed rgba(74, 46,
 .js:not(.ready):not(.plain) section .card { visibility: hidden; }
 html.world:not(.plain) section .card, html.world:not(.plain) #about .card { width: auto; max-width: none; margin: 0; padding: 0; border: 0; border-image: none; background: none; opacity: 1; transform: none; transition: none; isolation: auto; font-size: inherit; line-height: inherit; }
 html.world:not(.plain) .card::before { display: none; }
-html.world:not(.plain) [data-surface] { position: fixed; z-index: 2; left: 0; top: 0; display: flex; flex-direction: column; justify-content: center; margin: 0; max-width: none; overflow: hidden; border: 0; border-image: none; border-radius: 0; background: none; line-height: 1.45; opacity: 0; transform-origin: 0 0; transition: none; animation: none; will-change: transform; }
+html.world:not(.plain) [data-surface] { font-size: var(--type) !important; position: fixed; z-index: 2; left: 0; top: 0; display: flex; flex-direction: column; justify-content: center; margin: 0; max-width: none; overflow: hidden; border: 0; border-image: none; border-radius: 0; background: none; line-height: 1.45; opacity: 0; transform-origin: 0 0; transition: none; animation: none; will-change: transform; }
 html.world:not(.plain) [data-surface] h2 { align-self: flex-start; margin: 0; font-size: 2em; }
 html.world:not(.plain) [data-surface] h2::after { left: -.25em; right: -.7em; bottom: -.03em; height: .45em; }
 html.world:not(.plain) [data-surface] .where { margin: 0 0 .7em; font-size: .85em; }
@@ -301,6 +306,7 @@ html.world:not(.plain) [data-surface] footer { margin-top: auto; padding-top: .5
 .seal:hover { transform: rotate(-8deg) scale(1.08); }
 .seal:disabled { opacity: .6; cursor: progress; }
 html.world:not(.plain) [data-surface] .sent:not(.bad) { opacity: 0; }   /* the lantern says it */
+@media (prefers-reduced-motion: reduce) { html.world:not(.plain) [data-surface] .sent:not(.bad) { opacity: 1; } }   /* where none rises */
 html.world:not(.plain) [data-surface] footer { display: none; }
 
 /* upright screens have narrower faces */
@@ -339,8 +345,10 @@ html.world:not(.plain) section:not(:last-of-type) { margin-bottom: var(--way, 20
 html.world:not(.plain) .card .head, html.world:not(.plain) .card > h3:not([data-surface]), html.world:not(.plain) #games .where, html.world:not(.plain) #games .game > :not([data-surface]), html.world:not(.plain) [data-surface] h2, html.world:not(.plain) [data-surface] .where, html.world:not(.plain) .title > h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html.world:not(.plain) #about .sheet, html.world:not(.plain) .title .stats, html.world:not(.plain) .title .quote { display: none; }
 
+html.world:not(.plain) .play { display: contents; }
 .spot { position: fixed; z-index: 990; left: 0; top: 0; margin: 0; padding: 0; border: 0; border-radius: 16px; background: none; cursor: pointer; touch-action: pan-y; }
 .spot[hidden] { display: none; }
+.spot.far { pointer-events: none; outline: none; }   /* of a place you are not at: Tab finds it, and walks you there */
 .spot.round { z-index: 985; border-radius: 50%; cursor: grab; }
 .spot.round:active, .spot.grab:active { cursor: grabbing; }
 
