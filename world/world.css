@@ -306,6 +306,7 @@ html.world:not(.plain) [data-surface] footer { display: none; }
 /* upright screens have narrower faces */
 @media (max-aspect-ratio: 9/10) {
   html.world:not(.plain) [data-surface='paper'], html.world:not(.plain) [data-surface='window'] { padding: .8em 1em; }
+@media (prefers-reduced-motion: reduce) { html.world:not(.plain) [data-surface] .sent:not(.bad) { opacity: 1; } }   /* where none rises */
   html.world:not(.plain) [data-surface='window'] .work img { height: 8.4em; }
   html.world:not(.plain) [data-surface='chime'] { gap: .25em; }
   html.world:not(.plain) [data-surface] textarea { height: 13em; }

@@ -273,6 +273,7 @@
       }
       send.disabled = false;
     });
+      changed();   /* the stream and the mill fall silent with it */
 
     document.getElementById('year').textContent = new Date().getFullYear();
   });

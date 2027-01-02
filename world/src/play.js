@@ -229,7 +229,7 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   confetti.frustumCulled = false;
   cart.add(confetti);
   spot('games', cart, [0, 2.0, 0.1], [1.55, 0.86], 'Cheer for the show', () => {
-    burst = 0;
+    burst = calm.matches ? 99 : 0;
     [0, 0.07, 0.15, 0.22].forEach((d, i) => ring(1200 + i * 210, d, 0.5));
   });
 
