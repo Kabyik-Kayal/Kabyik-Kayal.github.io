@@ -251,8 +251,11 @@ function place(p) {
 const TURN = THREE.MathUtils.degToRad(46), MOVE = 9.5, BEND = 9, AIR = 21, PARTS = 120, LEAST = 0.6;   /* LEAST: what a way takes at the very least, which also eases its two ends */
 let ways = [];   /* for each place the seconds from the first to it, and on to each part of the way after it; measured anew when the places are arranged anew */
 function strides(from) {
-  const q = new THREE.Quaternion(), e = new THREE.Vector3(), step = new THREE.Vector3(), before = new THREE.Vector3(), was = arrive, each = [];
+  const q = new THREE.Quaternion(), e = new THREE.Vector3(), step = new THREE.Vector3(), before = new THREE.Vector3(), each = [];
+  /* measured as if you stood nowhere and were going nowhere, and all put back afterwards: the window may change in the middle of a flight */
+  const was = { arrive, trip, slid, at: camera.position.clone(), turn: camera.quaternion.clone() };
   arrive = 0;
+  trip = null;
   for (let k = 0, i = ways.length; k <= PARTS; k++) {
     place(i + Math.min(k / PARTS, 0.999999));
     step.subVectors(camera.position, e);
@@ -262,7 +265,9 @@ function strides(from) {
     q.copy(camera.quaternion);
     e.copy(camera.position);
   }
-  arrive = was;
+  ({ arrive, trip, slid } = was);
+  camera.position.copy(was.at);
+  camera.quaternion.copy(was.turn);
   return summed(each, from);
 }
 /* one after another added up, and evened out first, so that it slows down ahead of a bend and not in it */
