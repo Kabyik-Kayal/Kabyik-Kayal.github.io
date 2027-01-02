@@ -1,6 +1,6 @@
 /* The ground, the sky, and where the woods grow. */
 import * as THREE from 'three';
-import { small, material, parted, height, rng, fbm, noise, shore, pathDist, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
+import { small, material, parted, height, rng, fbm, noise, shore, pathDist, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL, breath } from './shared.js';
 import { forestHeight } from './mountains.js';
 
 /* how far it is to the nearest built place, written out for the ground's shader */
@@ -10,15 +10,17 @@ const places = STATIONS.map((s) => {
     vec2 e = abs(q) - vec2(${f(s.size[0] / 2)}, ${f(s.size[1] / 2)}); by = min(by, length(max(e,0.)) + min(max(e.x,e.y),0.)); }`;
 }).join('\n');
 
-export function ground() {
+export async function ground() {
   const N = small ? 190 : 260, g = new THREE.PlaneGeometry(2, 2, N, N);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
+    if (i % 1024 === 0) await breath();
     const u = p.getX(i), v = p.getY(i);
     const x = Math.sign(u) * Math.pow(Math.abs(u), 1.7) * 110;
     const z = v > 0 ? -Math.pow(v, 1.7) * 150 : Math.pow(-v, 1.7) * 40;
     p.setXYZ(i, x, height(x, z), z);
   }
+  await breath();
   g.computeVertexNormals();
   return parted(g, material(
     `out vec3 vW; out vec3 vN; void main(){ vW = position; vN = normal; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`,

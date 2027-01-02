@@ -2,7 +2,7 @@
    each spot of ground sees. Both are plain pictures afterwards, so they cost next to nothing to look at. */
 import * as THREE from 'three';
 import { focus } from './foliage.js';
-import { U, material, rng, height, SKY_BOX, LAND, NOISE_GLSL } from './shared.js';
+import { U, material, rng, height, SKY_BOX, LAND, NOISE_GLSL, breath } from './shared.js';
 
 /* a square of poster colour that repeats without a seam: thousands of bristled strokes, broad ones under fine ones.
    red: how light each stroke is; green: how warm; blue: the ridges the bristles left; alpha: fine dry-brush grain */
@@ -94,10 +94,11 @@ export function shadowReach(renderer, depth, size) {
    dark under trees, eaves and the bridge that a single sun cannot. */
 const LEVELS = [0.12, 1.1, 2.6];
 let table = null, turn = 0;
-function groundTable() {
+async function groundTable() {
   if (table) return table;
   const N = 256, a = new Uint16Array(N * N * 2), ONE = THREE.DataUtils.toHalfFloat(1);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    if (i === 0) await breath();
     const x = SKY_BOX.x + ((i + 0.5) / N - 0.5) * 2 * SKY_BOX.half, z = SKY_BOX.z + ((j + 0.5) / N - 0.5) * 2 * SKY_BOX.half;
     a[(j * N + i) * 2] = THREE.DataUtils.toHalfFloat(Math.max(-0.05, height(x, z)));
     /* lamps light four metres round them; a little more, for what lies between two dots of this picture */
@@ -111,7 +112,7 @@ function groundTable() {
 
 export async function openSky(renderer, scene, caster, { small, rest }) {
   const mine = ++turn, N = small ? 512 : 768, D = small ? 768 : 1280, from = small ? 14 : 26, H = SKY_BOX.half;
-  groundTable();
+  await groundTable();
   const depth = new THREE.WebGLRenderTarget(D, D, { depthTexture: new THREE.DepthTexture(D, D) });
   const sum = new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, depthBuffer: false });
   const cam = new THREE.OrthographicCamera(-H * 1.02, H * 1.02, H * 1.02, -H * 1.02, 1, 190), centre = new THREE.Vector3(SKY_BOX.x, 1, SKY_BOX.z), M = { value: new THREE.Matrix4() };

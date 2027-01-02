@@ -269,17 +269,26 @@ export function material(vertexShader, fragmentShader, uniforms = {}, extra = {}
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader, fragmentShader, ...extra });
 }
 
+/* Much has to be worked out before the valley can open. Whoever has long work to do stops here now and then: once the page
+   has been kept waiting for some milliseconds it is let go for a moment, so that the opening page goes on moving and answers */
+const bell = new MessageChannel(), asleep = [];
+let woke = 0;
+bell.port1.onmessage = () => { woke = performance.now(); asleep.shift()(); };
+export const breath = () => (performance.now() - woke < 24 ? undefined : new Promise((r) => { asleep.push(r); bell.port2.postMessage(0); }));
+
 /* a wide stretch of land as many small ones (across by along, counted in the grid it was made of), so that only what is in
    sight has to be drawn. cell(i): which stretch a triangle belongs to, from its first corner */
-export function parted(geometry, mat, cell) {
+export async function parted(geometry, mat, cell) {
   const idx = geometry.index.array, p = geometry.attributes.position, lists = new Map(), group = new THREE.Group(), v = new THREE.Vector3();
   for (let i = 0; i < idx.length; i += 3) {
+    if (i % 12288 === 0) await breath();
     const k = cell(Math.min(idx[i], idx[i + 1], idx[i + 2]));
     let list = lists.get(k);
     if (!list) lists.set(k, (list = []));
     list.push(idx[i], idx[i + 1], idx[i + 2]);
   }
   for (const list of lists.values()) {
+    await breath();
     const g = new THREE.BufferGeometry(), box = new THREE.Box3();
     for (const name of Object.keys(geometry.attributes)) g.setAttribute(name, geometry.attributes[name]);
     g.setIndex(list);

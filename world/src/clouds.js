@@ -2,7 +2,7 @@
    which is then shaded in flat watercolour bands. Stamping costs almost nothing compared with marching a
    volume every frame, and keeps the crisp billows of a painted sky. */
 import * as THREE from 'three';
-import { material, rng, NOISE_GLSL } from './shared.js';
+import { material, rng, NOISE_GLSL, breath } from './shared.js';
 
 /* puffs in a box A wide and 1 tall: {x, y, r, z} */
 function puffs(kind, A, seed) {
@@ -172,7 +172,7 @@ export async function clouds(renderer, rest) {
 /* the name, made of the same cloud: its letters are filled with puffs, big ones along the strokes and small ones billowing
    over their edges, and painted by the same light. It thins out and is gone as you walk on. */
 const NAME_A = 6.4;
-function billows(text, font) {
+async function billows(text, font) {
   const H = 220, W = Math.round(H * NAME_A), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
   c.width = W; c.height = H;
   g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = g.lineCap = 'round';
@@ -180,10 +180,12 @@ function billows(text, font) {
   do { g.font = `700 ${px}px ${font}`; g.letterSpacing = `${px * 0.05}px`; } while (g.measureText(text).width > W * 0.93 && (px *= 0.98));
   g.fillText(text, W / 2, H * 0.66); g.lineWidth = px * 0.022; g.strokeText(text, W / 2, H * 0.66);
   const pic = g.getImageData(0, 0, W, H).data, far = new Float32Array(W * H);
+  await breath();
   /* how deep inside a letter each spot lies */
   const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : far[y * W + x]);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) far[y * W + x] = pic[(y * W + x) * 4 + 3] > 127 ? Math.min(at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.41, at(x + 1, y - 1) + 1.41, 99) : 0;
   for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) if (far[y * W + x]) far[y * W + x] = Math.min(far[y * W + x], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.41, at(x - 1, y + 1) + 1.41);
+  await breath();
   const R = rng(19), list = [];
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
     const d = far[y * W + x];
@@ -195,8 +197,8 @@ function billows(text, font) {
   return list.map(([x, y, r, z]) => [x / H, 1 - y / H, r / H, z / H]);
 }
 
-export function skyName(renderer, text, font) {
-  const W = 1920, H = Math.round(W / NAME_A), g = stamp(renderer, billows(text, font), NAME_A, W, H);
+export async function skyName(renderer, text, font) {
+  const W = 1920, H = Math.round(W / NAME_A), g = stamp(renderer, await billows(text, font), NAME_A, W, H);
   const target = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
   const scene = new THREE.Scene();
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material(

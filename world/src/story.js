@@ -4,7 +4,7 @@
    in front of a face (a shutter, a turning page) still hides it. The page's own elements lie over them, unseen, so links,
    forms, the keyboard and screen readers work as usual. */
 import * as THREE from 'three';
-import { small, rng, fbm, footing, STATIONS, pen } from './shared.js';
+import { small, rng, fbm, footing, STATIONS, pen, breath } from './shared.js';
 import { solid, glow, blown } from './props.js';
 import { leaves, PAGE } from './book.js';
 import { copyOf } from './scribe.js';
@@ -25,13 +25,26 @@ function canvas(w, h, draw) {
   return t;
 }
 
-/* sawn wood: rings bending past each other, and fine fibre along them. edge: a routed line round the rim */
-const grain = (base, edge = 0, w = 640, h = 168, rings = 0.30) => canvas(w, h, (g) => {
-  const pic = g.createImageData(w, h), rgb = [1, 3, 5].map((i) => parseInt(base.slice(i, i + 2), 16));
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const warp = fbm(x * 0.006 + 3, y * 0.022), line = Math.pow(0.5 + 0.5 * Math.sin((y * 0.11 + warp * 13) * 2.4), 5), fibre = fbm(x * 0.035, y * 1.1 + 40);
-    const k = (0.84 + 0.30 * warp) * (1 - rings * line) * (0.86 + 0.28 * fibre), i = (y * w + x) * 4;
-    pic.data[i] = rgb[0] * k * (1 + 0.03 * line); pic.data[i + 1] = rgb[1] * k; pic.data[i + 2] = rgb[2] * k; pic.data[i + 3] = 255;
+/* sawn wood: rings bending past each other, and fine fibre along them. It is the same in every board, so it is worked out once
+   (saw), as [how the rings bend, the rings, the fibre] for every dot; only the colour is each one's own */
+const LONG = 640, WIDE = 168;
+async function saw() {
+  const wood = new Float64Array(LONG * WIDE * 3);
+  for (let y = 0, i = 0; y < WIDE; y++) {
+    if (y % 8 === 0) await breath();
+    for (let x = 0; x < LONG; x++) {
+      const warp = fbm(x * 0.006 + 3, y * 0.022);
+      wood[i++] = warp; wood[i++] = Math.pow(0.5 + 0.5 * Math.sin((y * 0.11 + warp * 13) * 2.4), 5); wood[i++] = fbm(x * 0.035, y * 1.1 + 40);
+    }
+  }
+  return wood;
+}
+/* edge: a routed line round the rim */
+const grain = (wood, base, edge = 0, rings = 0.30) => canvas(LONG, WIDE, (g, w, h) => {
+  const pic = g.createImageData(w, h), to = pic.data, rgb = [1, 3, 5].map((i) => parseInt(base.slice(i, i + 2), 16));
+  for (let i = 0, n = 0; i < to.length; i += 4) {
+    const warp = wood[n++], line = wood[n++], fibre = wood[n++], k = (0.84 + 0.30 * warp) * (1 - rings * line) * (0.86 + 0.28 * fibre);
+    to[i] = rgb[0] * k * (1 + 0.03 * line); to[i + 1] = rgb[1] * k; to[i + 2] = rgb[2] * k; to[i + 3] = 255;
   }
   g.putImageData(pic, 0, 0);
   if (!edge) return;
@@ -292,16 +305,16 @@ function onto(w, h, [p0, p1, p2, p3]) {
   return `matrix3d(${a / w},${d / w},0,${g / w},${b / h},${e / h},0,${k / h},0,0,1,0,${p0.x},${p0.y},0,1)`;
 }
 
-export function story(stops, post, gltf) {
+export async function story(stops, post, gltf) {
   const root = document.documentElement;
-  const wood = grain('#b98152'), dark = grain('#8f5c3e'), red = grain('#c04a34'), rope = grain('#dcbf8c'), edge = grain('#d9c096');
-  const skins = {
-    paper: washi(900, 1200, '#fffaec', '#f8ebd0', frame('rgba(178,120,72,.55)', 26, 2.4, 20)),
-    warm: washi(900, 950, '#fff8e2', '#fbe6b8', frame('rgba(196,128,58,.5)', 22, 2.4, 16)),
-    strip: washi(768, 240, '#fffcf1', '#fbefd6', frame('rgba(200,74,52,.72)', 13, 3.4)),
-    ticket: washi(720, 372, '#fffcf1', '#fbecd0', frame('rgba(200,74,52,.8)', 18, 4, 17)),
-    leaf: washi(900, 990, '#fffaee', '#faefd8', frame('rgba(190,134,80,.42)', 30, 2.2, 18)),
-    plate: canvas(900, 150, (g, w, h, R) => {   /* rubbed brass */
+  const sawn = await saw(), [wood, dark, red, rope, edge] = ['#b98152', '#8f5c3e', '#c04a34', '#dcbf8c', '#d9c096'].map((c) => grain(sawn, c));
+  const skins = {}, looks = {
+    paper: () => washi(900, 1200, '#fffaec', '#f8ebd0', frame('rgba(178,120,72,.55)', 26, 2.4, 20)),
+    warm: () => washi(900, 950, '#fff8e2', '#fbe6b8', frame('rgba(196,128,58,.5)', 22, 2.4, 16)),
+    strip: () => washi(768, 240, '#fffcf1', '#fbefd6', frame('rgba(200,74,52,.72)', 13, 3.4)),
+    ticket: () => washi(720, 372, '#fffcf1', '#fbecd0', frame('rgba(200,74,52,.8)', 18, 4, 17)),
+    leaf: () => washi(900, 990, '#fffaee', '#faefd8', frame('rgba(190,134,80,.42)', 30, 2.2, 18)),
+    plate: () => canvas(900, 150, (g, w, h, R) => {   /* rubbed brass */
       const brass = g.createLinearGradient(0, 0, w, h);
       ['#f3cf7c', '#dca648', '#fbe3a0', '#d79c40', '#f0c870'].forEach((c, i) => brass.addColorStop(i / 4, c));
       g.fillStyle = brass; g.fillRect(0, 0, w, h);
@@ -309,9 +322,10 @@ export function story(stops, post, gltf) {
       g.strokeStyle = 'rgba(96,48,16,.6)'; g.lineWidth = 3; g.beginPath(); g.roundRect(13, 13, w - 26, h - 26, 16); g.stroke();
       for (const x of [34, w - 34]) { g.fillStyle = '#8a5422'; g.beginPath(); g.arc(x, h / 2, 9, 0, 7); g.fill(); g.fillStyle = '#ffeab4'; g.beginPath(); g.arc(x - 2, h / 2 - 3, 4, 0, 7); g.fill(); }
     }),
-    sign: grain('#cf965d', 9, 640, 168, 0.13),
-    marquee: lacquer(document.querySelector('#games h2').textContent),
+    sign: () => grain(sawn, '#cf965d', 9, 0.13),
+    marquee: () => lacquer(document.querySelector('#games h2').textContent),
   };
+  for (const [name, paint] of Object.entries(looks)) { await breath(); skins[name] = paint(); }
   const mats = { wood: timber(wood), dark: timber(dark), red: timber(red), rope: timber(rope), edge: timber(edge), paint: solid(), glow: glow() };
   const glass = [[[0.72, 0.90, 1.0], [0.96, 0.42, 0.52]], [[1.0, 0.80, 0.86], [0.90, 0.28, 0.34]], [[1.0, 0.93, 0.70], [0.95, 0.55, 0.16]], [[0.76, 0.96, 0.84], [0.98, 0.72, 0.20]], [[0.86, 0.80, 1.0], [0.40, 0.40, 0.86]]].map(([a, b]) => blown(a, b));
   mats.bulb = bulbs();
@@ -331,6 +345,7 @@ export function story(stops, post, gltf) {
     return g;
   };
 
+  await breath();
   const posters = [...document.querySelectorAll('#blogs .posts li')].map((post) => art(post.querySelector('img').src, 780, 1014, 34, post.querySelector('h3').textContent, 400, 104));
   const group = new THREE.Group();
   const live = STAGES.map((stage, index) => {
@@ -497,7 +512,7 @@ export function story(stops, post, gltf) {
   /* ---- set each into its place, then work out where the camera must stand to read it ---- */
   let shape = '', vw = 1, vh = 1;
 
-  function stand(s) {
+  function stand(s, shape) {
     const { stage, L, place } = s;
     if (stage.fixed) {
       s.base.position.set(stage.at[0], 0, stage.at[1]);
@@ -518,36 +533,49 @@ export function story(stops, post, gltf) {
     });
   }
 
+  function raise(s, shape) {
+    if (s.shape !== shape) build(s, shape);
+    s.shape = shape;
+    stand(s, shape);
+  }
+  /* the same as layout, but at leisure: done once before the valley opens, it leaves layout little to do */
+  async function prepare(w, h) {
+    for (const s of live) { await breath(); raise(s, w / h < 0.9 ? 'tall' : 'wide'); }
+    for (const s of live) { await breath(); fit(s, w, h, s.shape); }
+  }
+
+  function fit(s, w, h, shape) {
+    const half = Math.tan(THREE.MathUtils.degToRad((shape === 'tall' ? 64 : 46) / 2));
+    const { place } = s, stop = stops[s.index];
+    if (place) {
+      const v = place.view[shape], turn = s.base.rotation.y;
+      const d = Math.max(v.h / (2 * half), v.w / (2 * half * (w / h)));
+      stop.aim.set(...v.c);
+      s.base.localToWorld(stop.aim);
+      stop.eye.set(stop.aim.x + Math.sin(turn) * d, stop.aim.y + d * (v.lift ?? place.view.lift), stop.aim.z + Math.cos(turn) * d);
+      stop.shift = stop.rise = 0;
+    }
+    /* a round thing turns its mark to where you stand */
+    for (const p of s.parts) if (p.round) { const at = s.board.localToWorld(p.home.clone()); p.body.rotation.y = Math.atan2(stop.eye.x - at.x, stop.eye.z - at.z) - s.base.rotation.y; }
+    /* the words are set at the size they will be seen, so they stay sharp */
+    for (const p of s.parts) {
+      const zoom = (p.unit || s.unit) * h / (2 * half * stop.eye.distanceTo(s.centre));
+      p.cssW = p.w * zoom;
+      p.cssH = p.h * zoom;
+      p.words?.size(p.cssW * post.uRes.value.x / w * 1.5);
+      Object.assign(p.el.style, { width: `${p.cssW}px`, height: `${p.cssH}px`, fontSize: `${16 * zoom * (p.type || 1)}px` });
+    }
+  }
+
   function layout(w, h) {
     vw = w;
     vh = h;
     const tall = w / h < 0.9, next = tall ? 'tall' : 'wide', rebuilt = next !== shape;
     if (rebuilt) {
       shape = next;
-      live.forEach((s) => { build(s, shape); stand(s); });
+      live.forEach((s) => raise(s, shape));
     }
-    const half = Math.tan(THREE.MathUtils.degToRad((tall ? 64 : 46) / 2));
-    for (const s of live) {
-      const { place } = s, stop = stops[s.index];
-      if (place) {
-        const v = place.view[shape], turn = s.base.rotation.y;
-        const d = Math.max(v.h / (2 * half), v.w / (2 * half * (w / h)));
-        stop.aim.set(...v.c);
-        s.base.localToWorld(stop.aim);
-        stop.eye.set(stop.aim.x + Math.sin(turn) * d, stop.aim.y + d * (v.lift ?? place.view.lift), stop.aim.z + Math.cos(turn) * d);
-        stop.shift = stop.rise = 0;
-      }
-      /* a round thing turns its mark to where you stand */
-      for (const p of s.parts) if (p.round) { const at = s.board.localToWorld(p.home.clone()); p.body.rotation.y = Math.atan2(stop.eye.x - at.x, stop.eye.z - at.z) - s.base.rotation.y; }
-      /* the words are set at the size they will be seen, so they stay sharp */
-      for (const p of s.parts) {
-        const zoom = (p.unit || s.unit) * h / (2 * half * stop.eye.distanceTo(s.centre));
-        p.cssW = p.w * zoom;
-        p.cssH = p.h * zoom;
-        p.words?.size(p.cssW * post.uRes.value.x / w * 1.5);
-        Object.assign(p.el.style, { width: `${p.cssW}px`, height: `${p.cssH}px`, fontSize: `${16 * zoom * (p.type || 1)}px` });
-      }
-    }
+    for (const s of live) fit(s, w, h, shape);
     return rebuilt && shape;
   }
 
@@ -679,5 +707,5 @@ export function story(stops, post, gltf) {
   const at = Math.round(valley.stop || 0);
   root.classList.add('world');
   if (at) scrollTo({ top: document.querySelectorAll('main > section')[at].offsetTop, behavior: 'instant' });
-  return { group, layout, update, place, nudge, gust, ready: Promise.all(posters.map((k) => k.ready)) };
+  return { group, prepare, layout, update, place, nudge, gust, ready: Promise.all(posters.map((k) => k.ready)) };
 }

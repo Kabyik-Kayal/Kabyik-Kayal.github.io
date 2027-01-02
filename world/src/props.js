@@ -1,7 +1,7 @@
 /* Places the Blender-built pieces and hangs foliage on the tree limbs. */
 import * as THREE from 'three';
 import { clumpFoliage } from './foliage.js';
-import { small, U, material, height, shore, streamX, streamHalf, pathX, pathDist, within, footing, rng, HOUSE, STATIONS, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
+import { small, U, material, height, shore, streamX, streamHalf, pathX, pathDist, within, footing, rng, HOUSE, STATIONS, NOISE_GLSL, LIGHT_GLSL, breath } from './shared.js';
 
 const VERT = `in vec3 aCol; out vec3 vW; out vec3 vN; out vec3 vC;
 #ifndef CLEAN
@@ -179,7 +179,7 @@ export function mesh(gltf, name, mat) {
   return m;
 }
 
-export function props(gltf, anchors, detail = 1) {
+export async function props(gltf, anchors, detail = 1) {
   const group = new THREE.Group();
   const paintMat = solid(), glowMat = glow();
   const put = (name, x, z, { y = height(x, z), ry = 0, s = 1, mat = paintMat } = {}) => {
@@ -336,8 +336,8 @@ export function props(gltf, anchors, detail = 1) {
     const at = (ax, ay, az) => new THREE.Vector3(x + (ax * c + az * n) * s, y + ay * s, z + (-ax * n + az * c) * s);
     for (const [cx, cy, cz, r, mx, my, mz, mr] of anchors[name]) clumps.push({ p: at(cx, cy, cz), r: r * s, mass: at(mx, my, mz), massR: mr * s, kind, lod: lod * detail, tree });
   }
-  trees.forEach((_, i) => group.add(clumpFoliage(clumps.filter((c) => c.tree === i), i)));   /* tree by tree, so those out of sight cost nothing */
-  for (const [i, list] of [greens.slice(0, 16), greens.slice(16), ...vines].entries()) group.add(clumpFoliage(list, 50 + i));
+  for (const i of trees.keys()) { await breath(); group.add(clumpFoliage(clumps.filter((c) => c.tree === i), i)); }   /* tree by tree, so those out of sight cost nothing */
+  for (const [i, list] of [greens.slice(0, 16), greens.slice(16), ...vines].entries()) { await breath(); group.add(clumpFoliage(list, 50 + i)); }
   return { group, foam, clumps, potted };
 }
 

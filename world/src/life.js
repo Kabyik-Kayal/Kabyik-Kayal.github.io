@@ -1,6 +1,6 @@
 /* Grass, reeds, wildflowers and falling petals. */
 import * as THREE from 'three';
-import { small, material, height, shore, rng, fbm, pathX, pathDist, within, HOUSE, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL } from './shared.js';
+import { small, material, height, shore, rng, fbm, pathX, pathDist, within, HOUSE, STATIONS, NOISE_GLSL, STREAM_GLSL, GROUND_GLSL, LIGHT_GLSL, breath } from './shared.js';
 import { onPath } from './props.js';
 
 const WIND = `uniform float uTime, uDot;
@@ -22,15 +22,17 @@ function instanced(base, attrs, count) {
 }
 
 /* split a long list of plants into patches of ground, so only the patches in view are drawn */
-function patches(base, attrs, count, where, mat, cell = 13, reach = 1.2) {
+async function patches(base, attrs, count, where, mat, cell = 13, reach = 1.2) {
   const cells = new Map(), group = new THREE.Group();
   for (let i = 0; i < count; i++) {
+    if (i % 2048 === 0) await breath();
     const [x, , z] = where(i), key = `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(i);
   }
   const R = rng(8);
   for (const list of cells.values()) {
+    await breath();
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }   /* any part of a patch is an even thinning of it */
     const box = new THREE.Box3(), v = new THREE.Vector3();
     const part = attrs.map(([name, array, size]) => {
@@ -60,7 +62,7 @@ const clear = (x, z) => !onPath(x, z) && pathDist(x, z) > 0.7 && !within(x, z, 0
 /* short turf beside the path and round what is built, so nothing hides a lettered board */
 const trim = (x, z) => (within(x, z, 2.6) ? 0.42 : pathDist(x, z) < 2.2 ? 0.6 : 1);
 
-export function grass(density = 1) {
+export async function grass(density = 1) {
   const pos = [], idx = [];
   const SEG = 4;
   for (let i = 0; i < SEG; i++) { const t = i / SEG, w = 1 - t * 0.8; pos.push(-w, t, 0, w, t, 0); }
@@ -82,16 +84,18 @@ export function grass(density = 1) {
       par.push(h * (0.65 + R() * 0.7), w * (0.7 + R() * 0.6), R(), kind);
     }
   };
-  const field = (tries, x0, x1, z0, z1, n, spread, h, w) => {
+  const field = async (tries, x0, x1, z0, z1, n, spread, h, w) => {
     for (let i = 0; i < tries * density; i++) {
+      if (i % 128 === 0) await breath();
       const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0);
       if (shore(x, z) < 0.65 || !clear(x, z)) continue;
       tuft(x, z, n, spread, h * (0.55 + 1.1 * fbm(x * 0.22, z * 0.22)) * trim(x, z), w, 0);
     }
   };
-  field(9000, -19, 19, -16, 20, 9, 0.55, 0.36, 0.021);
-  field(6800, -34, 34, -44, -12, 9, 0.8, 0.42, 0.027);
+  await field(9000, -19, 19, -16, 20, 9, 0.55, 0.36, 0.021);
+  await field(6800, -34, 34, -44, -12, 9, 0.8, 0.42, 0.027);
   for (let i = 0; i < 3200 * density; i++) {   /* the verges of the walk, as it runs on north */
+    if (i % 128 === 0) await breath();
     const z = -14 - R() * 50, x = pathX(z) - 6 + R() * 14;
     if (shore(x, z) >= 0.65 && clear(x, z)) tuft(x, z, 8, 0.6, 0.38 * (0.6 + fbm(x * 0.22, z * 0.22)) * trim(x, z), 0.026, 0);
   }
@@ -139,7 +143,7 @@ export function grass(density = 1) {
 }
 
 /* the slopes beyond the near grass: tufts set close, each a few strokes of the brush */
-export function tufts(density = 1) {
+export async function tufts(density = 1) {
   const pos = [], idx = [], B = rng(3);
   for (let i = 0; i < 6; i++) {
     const x = (i - 2.5) * 0.34, lean = x * 0.5 + (B() - 0.5) * 0.3, tall = 0.62 + B() * 0.38, k = pos.length / 3;
@@ -151,6 +155,7 @@ export function tufts(density = 1) {
   base.setIndex(idx);
   const R = rng(12), root = [], par = [];
   for (let i = 0; i < 52000 * density; i++) {
+    if (i % 512 === 0) await breath();
     const x = (R() - 0.5) * 170, z = 18 - R() * 138;
     if (shore(x, z) < 1.2 || !clear(x, z)) continue;
     const near = Math.max(0, 1 - Math.min(Math.abs(x) / 30, 1)) , s = 0.34 + R() * 0.3 - near * 0.14;
@@ -257,7 +262,7 @@ const underfoot = (x, z) => STATIONS.some((s) => {
   return v > s.size[1] / 2 + 0.9 && v < 11 && Math.abs(u) < (s.id === 'about' ? 1.4 : 3.6);
 });
 
-export function flowers(density = 1, potted = []) {
+export async function flowers(density = 1, potted = []) {
   const R = rng(61), beds = FLORA.map(() => []);
   /* a drift of one kind, thick at the middle */
   const patch = (cx, cz, kind, n, spread, low = 1) => {
@@ -332,7 +337,7 @@ export function flowers(density = 1, potted = []) {
        c *= mix(mix(vec3(.46,.45,.58), vec3(.66,.68,.88), smoothstep(.1,.86,skyAt(vStill))), vec3(1.10,1.04,.90), lit);
        o = vec4(haze(c, vW), 0.);
      }`, {}, { side: THREE.DoubleSide });
-  beds.forEach((list, kind) => {
+  for (const [kind, list] of beds.entries()) {
     const n = list.length, at = new Float32Array(n * 4), grow = new Float32Array(n * 2), col = new Float32Array(n * 3), eye = new Float32Array(n * 3);
     list.forEach((v, i) => {
       at.set(v.slice(0, 4), i * 4);
@@ -341,16 +346,17 @@ export function flowers(density = 1, potted = []) {
       eye.set(FLORA[kind].heart, i * 3);
     });
     const base = bloom(kind);
-    group.add(patches(base, [['aAt', at, 4], ['aGrow', grow, 2], ['aCol', col, 3], ['aEye', eye, 3]], n, (i) => list[i], mat, 24));
-  });
+    group.add(await patches(base, [['aAt', at, 4], ['aGrow', grow, 2], ['aCol', col, 3], ['aEye', eye, 3]], n, (i) => list[i], mat, 24));
+  }
   return group;
 }
 
-export function petals(clumps, grid) {
+export async function petals(clumps, grid) {
   const base = new THREE.PlaneGeometry(1, 0.72);
   const R = rng(77), from = [], par = [], land = [];
   const pink = clumps.filter((c) => c.kind !== 'green' && c.kind !== 'gold' && c.lod > 0.5);
   for (let i = 0, tries = 0; i < 130; i++) {
+    await breath();
     const c = pink[Math.floor(R() * pink.length)];
     from.push(c.p.x + (R() - 0.5) * c.r * 2, c.p.y - R() * c.r * 0.5, c.p.z + (R() - 0.5) * c.r * 2);
     par.push(R(), 0.28 + R() * 0.3, 0.05 + R() * 0.035, R() * 6.28);
