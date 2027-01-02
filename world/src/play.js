@@ -91,11 +91,12 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
 
   /* ================= the fox, and the rest of the wildlife ================= */
   const fox = makeFox(gltf.fox, { calm, small });
+  fox.walks = !still;   /* a still picture finds it sitting there */
   movers.add(fox.group, fox.coat, fox.shade);
   const life = wild(gltf, stops, { calm, small, grid });
   movers.add(life.group);
   const pet = spot('*', fox.group, [0, 0.62, 0.1], [0.45, 0.62], 'Pat the fox', () => {
-    fox.hop();
+    fox.pat();
     yip();
   });
 
@@ -345,7 +346,7 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
   /* ---- every frame ---- */
   const world = new THREE.Vector3(), from = new THREE.Vector3(), gaze = new THREE.Vector3();
   const flatly = new THREE.Quaternion(), turned = new THREE.Quaternion(), tilt = new THREE.Euler();
-  let last = null;
+  let last = null, rested = 0, stoodAt = null;   /* how long the view has been still, and where */
   function update(progress, t, camera, vw, vh) {
     const dt = last === null ? 0 : clamp(t - last, 0, 0.1);
     last = t;
@@ -365,7 +366,10 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
     /* the pointer, and who notices it */
     feel(camera, dt);
     gaze.copy(hand.on ? hand.ray.direction : world.set(0, 0, 0)).multiplyScalar(Math.max(2.5, fox.at.distanceTo(camera.position) * 0.75)).add(camera.position);
-    fox.update(here, t, dt, hand.on ? gaze : null);
+    const astray = Math.abs(progress - Math.round(progress));
+    rested = astray < 0.02 && here === stoodAt ? rested + dt : 0;
+    stoodAt = here;
+    fox.update(here, t, dt, hand.on ? gaze : null, rested, astray);
     life.update(progress, t, dt, fox);
 
     /* the book */
@@ -408,7 +412,7 @@ export function play(tale, gltf, stops, { calm, still, small, grid }) {
 
     /* the pages ride the current, slowing for a hand held out; the one being read has left the water */
     const shelf = tale.place('blogs');
-    pet.on = reading < 0;   /* the open page lies over it */
+    pet.on = reading < 0 && fox.here;   /* the open page lies over it */
     if (Math.abs(progress - index('blogs')) < 1) {
       jetty.updateMatrixWorld(true);
       const place = STATIONS.find((k) => k.id === 'blogs');
