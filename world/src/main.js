@@ -338,6 +338,7 @@ function resize() {
   strain = [];
   if (shape) {
     things.layout(shape);
+    if (spared.ready) { spared.ready = null; if (spared.on) spare(true); }   /* the boards are new ones */
     if (U.uShadow.value) { castShadows(); openSky(renderer, scene, caster, { small, rest: () => rest(40) }); }
   }
 }
@@ -434,7 +435,7 @@ function gpuClock() {
 let enough = false;   /* fewer dots were found to be no help */
 function lighter() {
   if (!small && !lean.on) { lean.on = true; return true; }
-  if (enough) return false;
+  if (enough || spared.busy) return false;
   if (scale <= least && !spared.on) { spare(true); return true; }
   if (scale <= (spared.on ? LAST : least)) return false;
   scale = Math.max(spared.on ? LAST : least, scale * 0.9);
@@ -453,29 +454,33 @@ function fuller() {
 
 /* The simpler light and shade. All that is lit by LIGHT_GLSL has its shaders built a second time with SPARE, off to the side
    and only for a card that needs them, and wears those from then on. Told by a value instead, they would be slower for everyone */
-const spared = { on: false, pairs: null, ready: null };
+const spared = { on: false, twin: new WeakMap(), ready: null, busy: 0 };   /* twin: to each of the two the other; busy: asked for, but not worn yet */
 async function spare(on) {
   spared.on = on;
+  spared.busy++;
   await (spared.ready ||= (async () => {
-    const worn = new Map();
-    scene.traverse((o) => { const m = o.material; if (m?.fragmentShader?.includes('SPARE')) (worn.get(m) || worn.set(m, []).get(m)).push(o); });
-    spared.pairs = [...worn].sort(([a], [b]) => a.id - b.id).map(([full, by]) => {   /* in the same order, which is also that of painting */
+    const worn = new Set();
+    scene.traverse(({ material: m }) => { if (m?.fragmentShader?.includes('SPARE') && !spared.twin.has(m)) worn.add(m); });
+    for (const full of [...worn].sort((a, b) => a.id - b.id)) {   /* in the same order, which is also that of painting */
       const { uniforms, userData } = full;
       full.uniforms = full.userData = {};   /* shared, not copied */
       const plain = full.clone();
       Object.assign(full, { uniforms, userData });
       Object.assign(plain, { uniforms, userData });
       plain.defines.SPARE = '';
-      return { full, plain, by };
-    });
-    wear('plain');
+      spared.twin.set(full, plain).set(plain, full);
+    }
+    wear(true);
     compile();
-    wear('full');
+    wear(false);
     for (const begun = performance.now(); renderer.info.programs.some((p) => !p.isReady()) && performance.now() - begun < 20000;) await new Promise((r) => setTimeout(r, 30));
   })());
-  wear(spared.on ? 'plain' : 'full');
+  wear(spared.on);
+  spared.busy--;
 }
-function wear(which) { for (const k of spared.pairs) for (const o of k.by) o.material = k[which]; }
+function wear(plain) {
+  scene.traverse((o) => { const twin = o.material && spared.twin.get(o.material); if (twin && 'SPARE' in twin.defines === plain) o.material = twin; });
+}
 
 /* how finely the edges of things are painted; phones do it at little cost */
 function edges(n) {
@@ -829,6 +834,7 @@ async function start() {
     late = false;
     if (!even && gap < 20 && (slow > (small ? 12 : 20) || (work > 12 && window.drawn > 90))) { even = true; slow = 0; kept.write(even); }
     /* a softer picture only for a card that cannot keep up 30 a second, and never softer than helps; fuller again once it can */
+    if (spared.busy) { slow = rested = 0; clock.cost = clock.stride = 9; }   /* judged anew once the simpler shaders are worn */
     if ((slow > 30 || clock.cost > 30) && lighter()) { slow = 0; clock.cost = clock.stride = 9; rested = 0; kept.write(even); }
     else if (scale < 1 && clock.reads) {
       rested = Math.max(clock.cost, clock.stride) < 13 ? rested + 1 : 0;
@@ -842,13 +848,13 @@ async function start() {
     const first = progress;
     for (let i = 0; i < stops.length; i++) { progress = i; draw(performance.now() / 1000); await finished(); flight(camera.position, camera.quaternion, (i + 3) % stops.length); }
     progress = first;
+    things.fox.stay();   /* it took all that for walks of yours */
   }
   for (let i = 0; i < 2; i++) { draw(calm.matches ? 6 : performance.now() / 1000); await finished(); }
   if (!small) {
     even = (await fit(known)) > 18 && !clock.reads || !!known?.even && lean.on;
     kept.write(even);
   }
-    things.fox.stay();   /* it took all that for walks of yours */
   const opened = performance.now();
   requestAnimationFrame(loop);
   valley.opened?.();
