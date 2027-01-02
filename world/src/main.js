@@ -877,7 +877,7 @@ async function start() {
   valley.listeners.push(() => (dirty = true));
   valley.poke = () => (dirty = true);
   let dirty = true, last = 0, before = 0, beat = 1000 / 60, ticks = 0, slow = 0, late = false, flown = null, even = false, work = 4;   /* even: a device that cannot walk at 60 a second keeps an even 30 */
-  let rested = 0, raised = 0, left = false;   /* left: for the plain page */
+  let rested = 0, raised = 0, stood = -1e9, left = false;   /* stood: when you last came to a stand; left: for the plain page */
   const beats = [];
   spread();
   progress = walked(valley.stop);
@@ -906,7 +906,11 @@ async function start() {
     /* scrolled on and on, and far behind: straight there too, once it is clear where */
     if (!trip && !calm.matches && Math.abs(goal - progress) > 1.5 && goal === Math.round(goal)) { setOff(goal); arrive = 0; }
     const walking = trip || arrive > 0 || air.force > 0.15 || Math.abs(goal - progress) > 0.003 || Math.abs(walk.pace) > 0.02;
-    if (walking !== clock.walking) { clock.walking = walking; if (walking) clock.stride = Math.min(clock.stride, 11); }
+    if (walking !== clock.walking) {
+      clock.walking = walking;
+      if (!walking) stood = now;
+      else if (now - stood > 4000) clock.stride = Math.min(clock.stride, 11);   /* tried anew after a rest, not after every pause in the scrolling */
+    }
     const gap = (walking ? clock.stride < 13 && !even : clock.cost < 5.5) ? 1000 / 60 : 1000 / 30;
     if (++ticks < Math.round(gap / beat)) return;
     if (flown && gl.clientWaitSync(flown, 0, 0) === gl.TIMEOUT_EXPIRED) { late = window.drawn > 90; return; }   /* still busy with the last one */
@@ -942,12 +946,12 @@ async function start() {
     flown = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     window.drawn = (window.drawn || 0) + 1;
     window.valleyAt = progress;
-    slow = Math.max(0, slow + (late ? 1 : -0.5));   /* counted once a picture, so one long pause is not taken for a slow card */
+    slow = Math.max(0, slow + (late ? 1 : walking ? -0.5 : -0.05));   /* counted once a picture, so one long pause is not taken for a slow card; standing is easy and says little about walking */
     late = false;
     if (!even && gap < 20 && (slow > (small ? 12 : 20) || (work > 12 && window.drawn > 90))) { even = true; slow = 0; kept.write(even); }
     /* a softer picture only for a card that cannot keep up 30 a second, and never softer than helps; fuller again once it can */
     if (spared.busy) { slow = rested = 0; clock.cost = clock.stride = 9; }   /* judged anew once the simpler shaders are worn */
-    if ((slow > 30 || clock.cost > 30) && lighter()) { slow = 0; clock.cost = clock.stride = 9; rested = 0; kept.write(even); }
+    if ((slow > 30 || clock.cost > 30 || clock.stride > 30) && lighter()) { slow = 0; clock.cost = clock.stride = 9; rested = 0; kept.write(even); }
     else if (scale < 1 && clock.reads) {
       rested = Math.max(clock.cost, clock.stride) < 13 ? rested + 1 : 0;
       if (rested > 240 && raised < 8) { raised++; rested = slow = 0; fuller(); kept.write(even); }   /* judged anew from here */
