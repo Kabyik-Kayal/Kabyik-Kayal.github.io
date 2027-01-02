@@ -1,7 +1,8 @@
 /* The fox who walks the valley with you. Its skin (blender/fox.py) is bent by the bones below and covered in some seventy
    thousand locks of fur, each combed the way it grows, and each on a spring of its own: they trail when it turns, settle
    when it stops, stream in the wind and part under your hand. Brush, ears and scarf ends hang from real chains.
-   It trots from place to place, sits down at each, watches the pointer, blinks, shakes itself, and jumps when patted. */
+   It follows you from place to place and comes in a moment after you have: at a trot, at a gallop or in leaps. There it sits
+   down, watches the pointer, blinks, shakes itself, finds things to do (ACTS), and has several answers to a pat. */
 import * as THREE from 'three';
 import { U, material, height, footing, rng, smooth, STATIONS, NOISE_GLSL, LIGHT_GLSL } from './shared.js';
 import { hand } from './touch.js';
@@ -440,6 +441,35 @@ const SEATS = {
   contact: { wide: [-1.66, 0.8, 0.1, 0.4], tall: [-0.66, 0.15, 0.1, 0.3, 0.52] },
 };
 
+/* The way in to each seat, from where nobody sees it set out, in the same measure as the seats (x, z). Where the last step is a
+   long one, over water, it leaps. None: on upright screens the mill's fox would sit outside the picture. Clear of all that stands
+   there, and out of sight at its beginning on any screen; to be looked at again when a place is moved. */
+const WAYS = {
+  hero: { wide: [[-7.6, 13.2], [-6.9, 11], [-6.75, 9.6], [-6.7, 8.8]], tall: [[-8, 7], [-6.1, 6.35], [-5.1, 5.98]] },
+  about: { wide: [[-3.2, 3.2], [-2.28, 2.43], [-1.74, 1.81], [-1.3, 0.9]], tall: [[-2.3, 2.7], [-1.19, 2.05], [-0.7, 1.9]] },
+  projects: { wide: [[1.6, -4], [3.2, -3], [4.1, -2.15]], tall: null },
+  games: { wide: [[-4.7, 3.9], [-3.69, 2.46], [-2.9, 1.5]], tall: [[2.6, 1.95], [1.6, 1.7]] },
+  blogs: { wide: [[-3.2, 3.9], [-2.06, 2.48], [-1, 1.4]], tall: [[2.7, 0.85], [1.72, 0.4], [1.27, 0.35]] },
+  skills: { wide: [[-5.6, 3.9], [-4.44, 2.52], [-3.67, 1.6]], tall: [[1.6, 2.3], [1, 1]] },
+  contact: { wide: [[-3, 4.3], [-2.35, 2.6], [-1.9, 1.5]], tall: [[-1.9, 2.6], [-0.99, 1.21], [-0.68, 0.6]] },
+};
+const LEAP = 1.3, WAIT = 0.35;   /* a last step longer than this is a leap; seconds the view must have been at rest before it comes */
+
+/* Ways to hold itself, beside standing and sitting: height and depth of the hips, then how far each joint is bent. The paws
+   come to lie on the ground by these figures, so they belong together. */
+const POSES = {
+  bow: { hips: [0.5, -0.24, 0.42], chest: 0.22, arm: -1.75, wrist: 0.31, thigh: -0.42, shank: 0, foot: 0, neck: -0.75, head: -0.1 },
+  lie: { hips: [0.2, -0.2, 0], chest: 0.05, arm: -1.35, wrist: 0.25, thigh: -1.46, shank: 1.5, foot: -0.86, neck: 1.02, head: -0.7 },
+  crouch: { hips: [0.43, -0.26, 0.18], chest: 0.05, arm: -1.33, wrist: 0.5, thigh: -0.75, shank: 0.95, foot: -0.38, neck: -0.1, head: -0.05 },
+  sniff: { hips: [0.5, -0.26, 0.12], chest: 0.2, arm: -1.07, wrist: 0.3, thigh: -0.12, shank: 0, foot: 0, neck: 1.0, head: -0.35 },
+};
+/* What it does of its own accord, and when it is patted. long: seconds; up: it stands for it */
+const ACTS = {
+  wave: { long: 2.4 }, lick: { long: 4.2 }, scratch: { long: 2.6 }, nap: { long: 15 },
+  stretch: { long: 3.4, up: true }, sniff: { long: 4, up: true }, chase: { long: 2.3, up: true }, pounce: { long: 2.1, up: true },
+};
+const IDLE = ['stretch', 'lick', 'sniff', 'scratch', 'chase', 'wave', 'pounce', 'nap'], GAITS = ['trot', 'gallop', 'bounce'];
+
 export function makeFox(data, { calm, small }) {
   const group = new THREE.Group(), rig = new THREE.Group(), coat = new THREE.Group();   /* coat: what is placed bone by bone, straight in the valley */
   group.add(rig);
@@ -698,8 +728,9 @@ export function makeFox(data, { calm, small }) {
 
   /* ---- where it is going ---- */
   const at = new THREE.Vector3(), goal = new THREE.Vector3(), look = new THREE.Vector3(), local = new THREE.Vector3();
-  let shape = 'wide', stop = null, heading = 0, speed = 0, sit = 1, stride = 0, hop = 9, yaw = 0, pitch = 0, tilt = 0, placed = false;
+  let shape = 'wide', place = null, way = null, along = 0, away = false, gather = 0, gait = 'trot', came = 0, heading = 0, speed = 0, sit = 1, stride = 0, hop = 9, yaw = 0, pitch = 0, tilt = 0, placed = false;
   let blink = 0, nextBlink = 2, flick = 9, nextFlick = 3, flickSide = 1, muse = 0, nextMuse = 5, lastT = 0, hello = 9, shake = 9, nextShake = 9;
+  let act = null, acted = 0, nextAct = 8, idled = 0, patted = 0, spins = true, again = 0;
   const point = (id, x, z) => {
     const s = STATIONS.find((k) => k.id === id);
     if (!s) return [x, z, 0];
@@ -712,65 +743,168 @@ export function makeFox(data, { calm, small }) {
   };
   const settle = (id) => {
     const s = seat(id);
+    place = id;
+    way = path(id);
+    along = way ? way.long : 0;
     at.set(s.x, s.y, s.z);
     heading = s.face;
     speed = 0;
     sit = 1;
+    away = !way && !walkless();
+    act = null;
     fresh = true;
   };
+  const walkless = () => calm.matches || !own.walks;   /* it is simply there */
 
-  function update(id, t, dt, target) {
-    const still = calm.matches;
-    const s = seat(id);
-    if (!placed || still) { settle(id); stop = id; placed = true; }
-    if (stop !== id) {
-      stop = id;
-      settle(id);   /* it knows a short cut: you find it waiting, pleased to see you */
-      hello = 0;
-      nextShake = t + 2.2 + Math.random() * 3;
+  /* bends the bones towards one of POSES, as far as w says */
+  function hold(name, w) {
+    if (w <= 0) return;
+    const p = POSES[name], to = (n, v) => { const r = bone[n].rotation; r.x = mix(r.x, v, w); };
+    bone.hips.position.y = mix(bone.hips.position.y, p.hips[0], w);
+    bone.hips.position.z = mix(bone.hips.position.z, p.hips[1], w);
+    to('hips', p.hips[2]);
+    for (const n of ['chest', 'neck', 'head']) to(n, p[n]);
+    for (const n of ['arm', 'wrist', 'thigh', 'shank', 'foot']) for (const side of 'LR') to(n + side, p[n]);
+  }
+  function busy(t, doing) {
+    const on = (n, x, y, z, w) => { const r = bone[n].rotation; r.x = mix(r.x, x, w); r.y = mix(r.y, y, w); r.z = mix(r.z, z, w); };
+    let w;
+    if (gather) { hold('crouch', smooth(0, 0.3, gather)); bone.hips.rotation.y = Math.sin(gather * 26) * 0.07; }
+    if ((w = doing('stretch'))) { hold('bow', w); for (let i = 0; i < 3; i++) bone[`tail${i}`].rotation.x += 0.22 * w; bone.tail1.rotation.y += Math.sin(t * 7) * 0.2 * w; }
+    if ((w = doing('nap'))) { hold('lie', w); bone.head.rotation.y = mix(bone.head.rotation.y, 0.25, w); bone.head.rotation.z = mix(bone.head.rotation.z, 0.12, w); bone.chest.rotation.x += Math.sin(t * 1.4) * 0.022 * w; }
+    if ((w = doing('sniff'))) { hold('sniff', w); bone.neck.rotation.y = mix(bone.neck.rotation.y, Math.sin(acted * 1.7) * 0.55, w); bone.head.rotation.x += Math.sin(t * 13) * 0.045 * w; bone.head.rotation.y *= 1 - w; }
+    if ((w = doing('pounce')) && acted < 1.15) { hold('crouch', w); bone.hips.rotation.y = Math.sin(acted * 17) * 0.10 * w * smooth(0.4, 0.8, acted); }
+    if ((w = doing('chase'))) { bone.neck.rotation.y = mix(bone.neck.rotation.y, 0.75, w); bone.head.rotation.y = mix(bone.head.rotation.y, 0.6, w); bone.chest.rotation.y = 0.3 * w; for (let i = 0; i < 4; i++) bone[`tail${i}`].rotation.y = mix(bone[`tail${i}`].rotation.y, -0.35, w); }
+    /* a paw in the air: to greet, or to be washed */
+    if ((w = doing('wave'))) { on('armL', -1.25, 0, 0.35 + Math.sin(acted * 10) * 0.12, w); on('wristL', -0.55 + Math.sin(acted * 10) * 0.35, 0, 0, w); bone.head.rotation.z += 0.16 * w; }
+    if ((w = doing('lick'))) { const lap = Math.sin(acted * 7.5); on('armL', -0.85 + lap * 0.05, 0, -0.16, w); on('wristL', 1.25, 0, 0, w); bone.neck.rotation.x += (0.28 + lap * 0.07) * w; bone.head.rotation.x += (0.30 - lap * 0.10) * w; bone.head.rotation.y = mix(bone.head.rotation.y, 0.22, w); }
+    /* a hind leg comes up behind the ear, and the head leans into it */
+    if ((w = doing('scratch'))) { const quick = Math.sin(acted * 34) * smooth(0.4, 0.6, acted); on('thighR', -1.6 + quick * 0.12, 0, -0.5, w); on('shankR', 0.55 + quick * 0.3, 0, 0, w); on('footR', 0.2, 0, 0, w); bone.neck.rotation.z += -0.28 * w; bone.head.rotation.z += (-0.30 + quick * 0.03) * w; bone.head.rotation.y = mix(bone.head.rotation.y, -0.25, w); bone.chest.rotation.z += 0.08 * w; }
+  }
+
+  /* the way in, as a smooth line: its points a hand apart, how long it is, and where its leap begins */
+  const paths = new Map();
+  function path(id) {
+    const list = WAYS[id][shape], key = id + shape;
+    if (!list) return null;
+    if (!paths.has(key)) {
+      const s = seat(id), end = [s.x, s.z], pts = list.map(([x, z]) => point(id, x, z)), last = pts[pts.length - 1], far = Math.hypot(last[0] - s.x, last[1] - s.z), leaps = far > LEAP;
+      const line = new THREE.CatmullRomCurve3([...pts, ...(leaps ? [] : [end])].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), run = line.getLength();
+      paths.set(key, { line, run, leaps, long: run + (leaps ? far : 0), from: new THREE.Vector3(last[0], 0, last[1]), to: new THREE.Vector3(s.x, 0, s.z) });
     }
+    return paths.get(key);
+  }
+  const spot = (out, w, u) => (u > w.run && w.leaps ? out.lerpVectors(w.from, w.to, (u - w.run) / (w.long - w.run)) : w.line.getPointAt(clamp(u / w.run, 0, 1), out));
+
+  const begin = (name) => { act = { name, ...ACTS[name] }; acted = 0; };
+  const pats = ['spin', 'bounce', 'wave', 'spin', 'chase'];
+  function pat() {
+    if (away || hop < 0.7 || (act && act.name !== 'nap' && acted < act.long * 0.6) || !seated()) return;
+    let how = pats[patted++ % pats.length];
+    if (how === 'chase' && way?.leaps) how = 'wave';
+    act = null;
+    spins = how === 'spin';
+    if (how === 'spin') hop = 0;
+    else if (how === 'bounce') { hop = 0; again = 1; }
+    else begin(how);
+    nextAct = lastT + 7;
+  }
+  const seated = () => !way || along >= way.long - 0.02;
+
+  /* rest: for how many seconds the view has been still; off: how far it is from the nearest place (1: as far as the next) */
+  function update(id, t, dt, target, rest = 9, off = 0) {
+    const still = calm.matches;
+    if (!placed || (walkless() && (still || place !== id))) { settle(id); placed = true; }
+    /* once you stand still at a new place it sets out for it; until then it goes its way from the old one */
+    if (place !== id && rest > WAIT) {
+      settle(id);
+      if (way) {
+        along = gather = sit = 0;
+        away = false;
+        gait = GAITS[came++ % GAITS.length];
+        spot(at, way, 0);
+        at.y = Math.max(0.02, height(at.x, at.z));
+        spot(v0, way, 0.2).sub(at);
+        heading = Math.atan2(v0.x, v0.z);
+      }
+    }
+    const stays = walkless() || (place === id && off < 0.1);
+    if (way && !stays && along <= 0) away = true;
+    if (away && stays && way) { away = false; fresh = true; }   /* you turned back */
+    coat.visible = group.visible = shade.visible = !away;
+    if (away) { U.uTouch.value[1].z = 0; return; }   /* nobody sees it: nothing to work out */
+    const s = seat(place);
     hello += dt;
     if (!still) stroked(dt);
     const purr = clamp((bliss - 0.25) * 1.6, 0, 1);
     const glad = still || hello > 3.2 ? 0 : Math.sin(Math.min(1, hello / 0.6) * 1.5708) * Math.min(1, (3.2 - hello) / 0.8);
-    const dx = s.x - at.x, dz = s.z - at.z, d = Math.hypot(dx, dz), turn = (want, rate) => {
-      const off = Math.atan2(Math.sin(want - heading), Math.cos(want - heading)), step = clamp(off, -rate * dt, rate * dt);
+    const turn = (want, rate) => {
+      const gap = Math.atan2(Math.sin(want - heading), Math.cos(want - heading)), step = clamp(gap, -rate * dt, rate * dt);
       heading += step;
-      return Math.abs(off - step);
+      return Math.abs(gap - step);
     };
-    const going = d > 0.06;
-    if (going && dt) {
-      sit = Math.max(0, sit - dt * 4);
-      const want = sit > 0.35 ? 0 : clamp(d * 2.2, 0.5, 3.6);
-      speed += (want - speed) * (1 - Math.exp(-dt * 7));
-      if (d > 0.35) turn(Math.atan2(dx, dz), 7);
-      const go = Math.min(d, speed * dt);
-      at.x += (dx / d) * go;
-      at.z += (dz / d) * go;
+    const size = s.size, goal = way ? (stays ? way.long : 0) : 0, left = way ? goal - along : 0, sign = Math.sign(left), flying = !!way?.leaps && along > way.run && along < way.long - 1e-4;
+    if (Math.abs(left) > 0.02 && dt) {
+      if (act) act = null;
+      sit = Math.max(0, sit - dt * 3.4);
+      const brink = way.leaps && !flying && (sign > 0 ? along >= way.run - 1e-4 : along >= way.long - 1e-4);   /* it gathers itself before it leaps */
+      spot(v0, way, clamp(along + sign * 0.18, 0, way.long)).sub(spot(v1, way, clamp(along - sign * 0.02, 0, way.long)));
+      const ahead = turn(Math.atan2(v0.x, v0.z), 7), top = { trot: 2.5, gallop: 4, bounce: 2.3 }[gait] * mix(0.6, 1, size / 0.86);
+      gather = brink ? gather + dt : 0;
+      if (flying) speed = mix(3.2, 4.4, size / 0.86);
+      else if (brink) speed = gather > 0.5 ? 3 : 0;
+      else speed += ((sit > 0.35 || ahead > 0.9 ? 0 : way.leaps && sign > 0 ? Math.min(top, 0.8 + (way.run - along) * 3) : Math.min(top, 0.5 + Math.abs(left) * 2.4)) - speed) * (1 - Math.exp(-dt * 7));
+      let next = along + sign * Math.min(Math.abs(left), speed * dt);
+      if (way.leaps && !flying && sign > 0 && !brink) next = Math.min(next, way.run);   /* never past the brink in one stride */
+      along = Math.abs(goal - next) < 0.02 ? goal : next;
+      spot(at, way, along);
+      if (along === way.long) { hello = 0; speed = flying ? 0 : speed; nextShake = t + 9 + Math.random() * 12; nextAct = t + 5 + Math.random() * 3; if (came % 2) begin('wave'); }
     } else if (dt) {
+      gather = 0;
       speed *= Math.exp(-dt * 10);
-      if (turn(s.face, 4.5) < 0.05) sit = Math.min(1, sit + dt * 2.2);
+      if (turn(s.face, 4.5) < 0.05) sit = act?.up && acted < act.long - 0.5 ? Math.max(0, sit - dt * 2.6) : Math.min(1, sit + dt * 2.2);
     }
-    const near = clamp(1 - (d - 0.1) / 0.9, 0, 1), ground = Math.max(0.02, height(at.x, at.z));
-    at.y = Math.max(mix(ground, s.y, ease(near)), 0.02) + Math.sin(near * Math.PI) * Math.max(0, s.y - ground) * 0.6;
-    const moving = clamp(speed / 2, 0, 1), size = s.size;
-    stride += (speed * dt * Math.PI * 2) / (0.95 * size);
+    const d = Math.hypot(s.x - at.x, s.z - at.z), ground = Math.max(0.02, height(at.x, at.z)), air = flying ? (along - way.run) / (way.long - way.run) : 0;
+    if (flying) at.y = mix(Math.max(0.02, height(way.from.x, way.from.z)), s.y, air) + Math.sin(air * Math.PI) * (0.25 + 0.2 * (way.long - way.run));
+    else if (way?.leaps) at.y = along > way.run ? s.y : ground;
+    else { const near = clamp(1 - (d - 0.1) / 0.9, 0, 1); at.y = Math.max(mix(ground, s.y, ease(near)), 0.02) + Math.sin(near * Math.PI) * Math.max(0, s.y - ground) * 0.6; }
+
+    /* ---- something to do ---- */
+    if (t < lastT) nextAct = t + 3;
+    if (act) {
+      acted += dt;
+      if (act.name === 'nap' && (purr > 0.05 || hand.stir > 0.5) && acted < act.long - 0.7) acted = act.long - 0.7;   /* it wakes */
+      if (acted >= act.long) { act = null; nextAct = t + 6 + Math.random() * 7; }
+    } else if (!still && own.walks && sit > 0.99 && t > nextAct && purr < 0.05 && shake > 1.1 && hop > 0.7) {
+      let name = IDLE[idled++ % IDLE.length];
+      if (way?.leaps && ACTS[name].up && name !== 'stretch') name = 'lick';   /* no room for it on a stone */
+      begin(name);
+    }
+    const doing = (name) => (act?.name === name ? smooth(0, 0.45, acted) * (1 - smooth(act.long - 0.5, act.long, acted)) : 0);
+    const chase = doing('chase'), moving = Math.max(flying ? 0 : clamp(speed / 2, 0, 1), chase * 0.8), run = gait === 'trot' ? 0 : moving * (1 - chase), leaps = gait === 'bounce' ? run : 0;
+    stride += ((speed + chase * 1.8) * dt * Math.PI * 2) / (mix(0.95, leaps ? 1.15 : 1.5, run) * size);
+    if (act?.name === 'pounce' && acted > 1.15 && acted - dt <= 1.15) { hop = 0; spins = false; }
     hop += dt;
-    const up = hop < 0.62 ? Math.sin((hop / 0.62) * Math.PI) : 0;
+    if (again && hop > 0.72) { again--; hop = 0; }
+    const up = hop < 0.62 ? Math.sin((hop / 0.62) * Math.PI) : 0, stretchOut = Math.sin(air * Math.PI), dive = flying ? (air - 0.45) * 1.1 : act?.name === 'pounce' && hop < 0.62 ? (hop / 0.62 - 0.4) * 1.3 : 0;
 
     /* ---- pose: a blend of standing, trotting and sitting ---- */
     const k = ease(sit), a = 1 - k, breath = still ? 0 : Math.sin(t * 2.1), pant = moving * Math.sin(stride * 2);
-    rig.position.y = pant * 0.022;
+    const flex = Math.sin(stride) * run * (1 - leaps);   /* at a gallop its back folds and opens */
+    rig.position.y = pant * 0.022 * (1 - run) + run * (leaps ? Math.abs(Math.sin(stride * 0.5)) * 0.24 : 0.05 * (1 + Math.sin(stride + 0.6)));
+    rig.rotation.x = dive * (flying ? stretchOut + 0.25 : 1);
     bone.hips.position.set(0, mix(0.5, 0.185, k), mix(-0.26, -0.15, k));
-    bone.hips.rotation.set(mix(0.0, -0.84, k) + pant * 0.03, 0, Math.sin(stride) * 0.05 * moving);
-    bone.chest.rotation.set(mix(-pant * 0.05, 0.1, k) + breath * 0.012, 0, 0);
+    bone.hips.rotation.set(mix(0.0, -0.84, k) + pant * 0.03, 0, Math.sin(stride) * 0.05 * moving * (1 - run));
+    bone.hips.rotation.x += flex * 0.16;
+    bone.chest.rotation.set(mix(-pant * 0.05, 0.1, k) + breath * 0.012 - flex * 0.26, 0, 0);
     for (const [side, off] of [['L', 0], ['R', Math.PI]]) {
-      const f = stride + off, h = stride + off + Math.PI;   /* opposite corners move together */
+      /* at a trot opposite corners move together; at a gallop both fore paws, then both hind; in leaps all four */
+      const f = stride + mix(off, side === 'L' ? 0 : 0.45, run), h = stride + mix(off + Math.PI, (leaps ? 0.5 : Math.PI * 0.9) + (side === 'L' ? 0 : 0.35), run);
       const swing = Math.sin(f) * 0.6 * moving, lift = Math.max(0, -Math.cos(f)) * moving;
-      bone[`arm${side}`].rotation.set(mix(swing, 0.74, k) - up * 0.7, 0, 0);
-      bone[`wrist${side}`].rotation.set(lift * 0.95 * a + up * 1.0, 0, 0);
+      bone[`arm${side}`].rotation.set(mix(swing * (1 + 0.3 * run), 0.74, k) - up * 0.7 - stretchOut * 1.0, 0, 0);
+      bone[`wrist${side}`].rotation.set(lift * 0.95 * a + up * 1.0 + stretchOut * 0.35, 0, 0);
       const back = Math.sin(h) * 0.6 * moving, high = Math.max(0, -Math.cos(h)) * moving;
-      bone[`thigh${side}`].rotation.set(mix(back, -0.62, k) + up * 0.3, 0, mix(0, side === 'L' ? 0.16 : -0.16, k));
+      bone[`thigh${side}`].rotation.set(mix(back * (1 + 0.3 * run), -0.62, k) + up * 0.3 + stretchOut * 0.95, 0, mix(0, side === 'L' ? 0.16 : -0.16, k));
       bone[`shank${side}`].rotation.set(mix(high * 0.75, 1.5, k), 0, 0);
       bone[`foot${side}`].rotation.set(mix(-high * 0.3, -0.86, k) + up * 0.5, 0, 0);
     }
@@ -784,7 +918,7 @@ export function makeFox(data, { calm, small }) {
     /* ---- it looks where you point, or at whatever it is thinking about ---- */
     group.position.copy(at);
     group.position.y += up * 0.55;
-    group.rotation.y = heading + (hop < 0.62 ? ease(hop / 0.62) * Math.PI * 2 : 0);
+    group.rotation.y = heading + (hop < 0.62 ? ease(hop / 0.62) * Math.PI * 2 * (spins ? 1 : 0) : 0) + (act?.name === 'chase' ? ease(clamp((acted - 0.3) / 1.7, 0, 1)) * Math.PI * 4 : 0);
     group.scale.setScalar(size);
     if (t < lastT) nextBlink = nextFlick = nextMuse = nextShake = t;
     lastT = t;
@@ -809,15 +943,16 @@ export function makeFox(data, { calm, small }) {
     bone.head.rotation.set(mix(0.0, 0.3, k) + pitch * 0.65 - pant * 0.03, yaw * 0.6, (still ? 0 : tilt * k * (0.6 + 0.4 * Math.sin(t * 0.5)) * (1 - fling)) + roll(0) * 0.40 + 0.20 * purr * Math.sin(t * 1.3));
     bone.chest.rotation.z = roll(1.4) * 0.13;
     bone.hips.rotation.z += roll(2.4) * 0.07;
+    if (act || gather) busy(t, doing);
 
     if (t > nextBlink) { blink = 0; nextBlink = t + 1.8 + Math.random() * 3.5; }
     blink += dt;
     const shut = blink < 0.2 ? 1 - Math.abs(blink / 0.1 - 1) : 0;
-    lid.value = hop < 0.62 ? 0.1 : Math.min(1 - shut, 1 - fling);
+    lid.value = hop < 0.62 ? 0.1 : Math.min(1 - shut, 1 - fling, 1 - doing('nap'), 1 - 0.75 * doing('stretch'), 1 - 0.8 * doing('scratch'));
     joy.value = ease(purr);
     if (t > nextFlick) { flick = 0; nextFlick = t + 1.5 + Math.random() * 4; flickSide = Math.random() < 0.5 ? 'L' : 'R'; }
     flick += dt;
-    const twitch = flick < 0.14 ? Math.sin((flick / 0.14) * Math.PI) * 0.42 : 0, lay = -moving * 0.35 - 0.45 * purr;
+    const twitch = flick < 0.14 ? Math.sin((flick / 0.14) * Math.PI) * 0.42 : 0, lay = -moving * 0.35 - 0.45 * purr - 0.35 * doing('nap') - 0.5 * stretchOut;
     bone.earL.rotation.set(lay, flickSide === 'L' ? twitch : 0, flickSide === 'L' ? -twitch * 0.5 : 0);
     bone.earR.rotation.set(lay, flickSide === 'R' ? -twitch : 0, flickSide === 'R' ? twitch * 0.5 : 0);
 
@@ -825,17 +960,27 @@ export function makeFox(data, { calm, small }) {
     uniforms.uSize.value = size;
     ball.center.copy(group.position).y += 0.6 * size;
     ball.radius = 2 * size;
-    uniforms.uFloor.value = up > 0 ? -99 : floor;
+    uniforms.uFloor.value = up > 0 || flying ? -99 : floor;
     group.updateMatrixWorld(true);
     lumps(size);
-    swing(dt, t, size, up > 0 ? -99 : floor, still);
+    swing(dt, t, size, up > 0 || flying ? -99 : floor, still);
     hang(size);
     lumps(size);
     trail(dt);
     fresh = false;
-    shade.position.set(at.x, at.y + 0.02, at.z);
+    shade.position.set(at.x, (flying ? 0.02 : at.y) + 0.02, at.z);
     shade.scale.setScalar(0.72 * size * (1 - up * 0.3));
     U.uTouch.value[1].set(at.x, at.z, 0.12 + moving * 0.3, 0.55);
   }
-  return { group, coat, shade, at, update, hop: () => { if (hop > 0.7) hop = 0; }, shake: () => { shake = 0; }, layout: (next) => { shape = next; placed = false; }, get moving() { return speed > 0.5; } };
+  const own = {
+    group, coat, shade, at, update, pat, walks: true,   /* walks: it goes from place to place; else it is simply there */
+    hop: () => { if (hop > 0.7 && !away) { hop = 0; spins = true; act = null; } },
+    shake: () => { shake = 0; },
+    act: (name) => begin(name),
+    layout: (next) => { if (shape !== next) paths.clear(); shape = next; placed = false; },
+    get here() { return !away && seated(); },
+    get moving() { return speed > 0.5; },
+    get doing() { return [place, +along.toFixed(2), gait, act?.name, +sit.toFixed(2), away]; },
+  };
+  return own;
 }

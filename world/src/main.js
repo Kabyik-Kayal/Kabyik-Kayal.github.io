@@ -663,8 +663,11 @@ async function start() {
     /* let n moments pass, so that things are caught in the middle of what they do */
     window.run = async (p, t, seconds, step = 1 / 30) => {
       progress = p;
+      things.fox.walks = true;   /* and the fox comes in as it does for a visitor */
       for (let i = 0, n = Math.round(seconds / step); i < n; i++) { place(p); U.uTime.value = t + i * step; things.update(p, t + i * step, camera, innerWidth, innerHeight); }
-      return window.show(p, t + seconds);
+      const out = await window.show(p, t + seconds);
+      things.fox.walks = false;
+      return out;
     };
     window.valleyScale = (v, plain = false) => { scale = v; lean.on = plain; resize(); };
     window.valleyPace = (v) => { pace = v; };
