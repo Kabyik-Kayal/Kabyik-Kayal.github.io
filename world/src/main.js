@@ -24,7 +24,7 @@ const root = document.documentElement, valley = window.valley;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MAX_PIXELS = small ? 1280 * 720 : 1924 * 1084, DETAIL = small ? 0.6 : 1;
 let scale = 1;   /* lowered if this device cannot keep up */
-const least = small ? 0.64 : 0.65;   /* with growMat as sharp as 0.8 was without it */
+const least = small ? 0.64 : 0.65, LAST = small ? least : 0.5;   /* with growMat as sharp as 0.8 was without it; LAST: for a card that is too slow even then */
 const query = new URLSearchParams(location.search);
 const still = query.has('still');
 
@@ -429,15 +429,59 @@ function gpuClock() {
 }
 
 /* One step easier for a card that cannot keep up, what nobody sees first: plain shapes for small leaves sooner, then fewer
-   dots, drawn out along the edges again (growMat). false: there is no easier step */
+   dots, drawn out along the edges again (growMat), then simpler light and shade (spare), and at last fewer dots still.
+   false: there is no easier step */
 let enough = false;   /* fewer dots were found to be no help */
 function lighter() {
   if (!small && !lean.on) { lean.on = true; return true; }
-  if (enough || scale <= least) return false;
-  scale = Math.max(least, scale * 0.9);
-  if (!small && scale < 0.75 && sceneTarget.samples > 2) { sceneTarget.samples = 2; sceneTarget.dispose(); }
+  if (enough) return false;
+  if (scale <= least && !spared.on) { spare(true); return true; }
+  if (scale <= (spared.on ? LAST : least)) return false;
+  scale = Math.max(spared.on ? LAST : least, scale * 0.9);
+  if (scale < 0.75) edges(2);
   resize();
   return true;
+}
+
+/* and a step back up, in the opposite order */
+function fuller() {
+  if (spared.on && scale >= least) { spare(false); return; }
+  scale = spared.on ? Math.min(least, scale / 0.9) : scale > 0.89 ? 1 : scale / 0.9;
+  if (scale > 0.75) edges(4);
+  resize();
+}
+
+/* The simpler light and shade. All that is lit by LIGHT_GLSL has its shaders built a second time with SPARE, off to the side
+   and only for a card that needs them, and wears those from then on. Told by a value instead, they would be slower for everyone */
+const spared = { on: false, pairs: null, ready: null };
+async function spare(on) {
+  spared.on = on;
+  await (spared.ready ||= (async () => {
+    const worn = new Map();
+    scene.traverse((o) => { const m = o.material; if (m?.fragmentShader?.includes('SPARE')) (worn.get(m) || worn.set(m, []).get(m)).push(o); });
+    spared.pairs = [...worn].sort(([a], [b]) => a.id - b.id).map(([full, by]) => {   /* in the same order, which is also that of painting */
+      const { uniforms, userData } = full;
+      full.uniforms = full.userData = {};   /* shared, not copied */
+      const plain = full.clone();
+      Object.assign(full, { uniforms, userData });
+      Object.assign(plain, { uniforms, userData });
+      plain.defines.SPARE = '';
+      return { full, plain, by };
+    });
+    wear('plain');
+    compile();
+    wear('full');
+    for (const begun = performance.now(); renderer.info.programs.some((p) => !p.isReady()) && performance.now() - begun < 20000;) await new Promise((r) => setTimeout(r, 30));
+  })());
+  wear(spared.on ? 'plain' : 'full');
+}
+function wear(which) { for (const k of spared.pairs) for (const o of k.by) o.material = k[which]; }
+
+/* how finely the edges of things are painted; phones do it at little cost */
+function edges(n) {
+  if (small || sceneTarget.samples === n) return;
+  sceneTarget.samples = n;
+  sceneTarget.dispose();
 }
 
 /* What a slow computer was found to need is kept for a week, for a window of this size: the next visit begins with it.
@@ -447,7 +491,7 @@ const kept = {
   window: () => [Math.round(innerWidth / 50), Math.round(innerHeight / 50), devicePixelRatio].join(),
   write(even) {
     if (small || still || !lean.on) return;
-    try { localStorage.setItem('fit', JSON.stringify({ window: kept.window(), since: kept.since ||= Date.now(), scale, enough, even })); } catch { /* private browsing */ }
+    try { localStorage.setItem('fit', JSON.stringify({ window: kept.window(), since: kept.since ||= Date.now(), scale, spare: spared.on, enough, even })); } catch { /* private browsing */ }
   },
   forget() { kept.since = 0; try { localStorage.removeItem('fit'); } catch { /* private browsing */ } },
   /* sets this visit up like the last one; null: there was none, or it needed nothing */
@@ -455,12 +499,13 @@ const kept = {
     if (small || still) return null;
     try {
       const k = JSON.parse(localStorage.getItem('fit'));
-      if (!k || k.window !== kept.window() || !(Date.now() - k.since < 6e8) || !(k.scale >= least && k.scale <= 1)) return null;
+      if (!k || k.window !== kept.window() || !(Date.now() - k.since < 6e8) || !(k.scale >= (k.spare ? LAST : least) && k.scale <= 1)) return null;
       lean.on = true;
       scale = k.scale;
+      spared.on = !!k.spare;   /* built once all stands (start) */
       enough = !!k.enough;
       kept.since = k.since;
-      if (scale < 0.75) sceneTarget.samples = 2;
+      if (scale < 0.75) edges(2);
       return { even: !!k.even };
     } catch { return null; }
   },
@@ -479,21 +524,23 @@ async function fit(known) {
     return best;
   };
   let took = await look();
-  if (known && took < 20 * scale * scale) {   /* quick enough for the whole picture: something else may have kept it busy last time */
+  if (known && took < (spared.on ? 15 : 20) * scale * scale) {   /* quick enough for the whole picture: something else may have kept it busy last time */
     lean.on = enough = false;
+    if (spared.on) await spare(false);
     scale = 1;
-    if (sceneTarget.samples < 4) { sceneTarget.samples = 4; sceneTarget.dispose(); }
+    edges(4);
     kept.forget();
     resize();   /* not timed again: the first pictures of another size are slow on any card */
   }
   while (took > 29) {
     const was = scale;
     if (!lighter()) break;
+    await spared.ready;
     const now = await look();
     if (was !== scale && now > took * 0.96) { scale = was; enough = true; resize(); break; }   /* something else holds it up */
     took = now;
   }
-  window.valleyFit = [scale, lean.on, Math.round(took), !!known];   /* for looking into how a slow device was treated */
+  window.valleyFit = [scale, lean.on, Math.round(took), !!known, spared.on];   /* for looking into how a slow device was treated */
   return took;
 }
 
@@ -636,6 +683,7 @@ async function start() {
     arrived(0.7 + 0.2 * (all ? 1 - left / all : 1));
     await new Promise((r) => setTimeout(r, 30));
   }
+  if (spared.on) await spare(true);
   castShadows();
   let seen = 0;
   await openSky(renderer, scene, caster, { small, rest: () => { arrived(0.9 + 0.0035 * ++seen); return rest(8); } });
@@ -669,7 +717,7 @@ async function start() {
       things.fox.walks = false;
       return out;
     };
-    window.valleyScale = (v, plain = false) => { scale = v; lean.on = plain; resize(); };
+    window.valleyScale = async (v, plain = false, less = false) => { scale = v; lean.on = plain; edges(v < 0.75 ? 2 : 4); resize(); if (less || spared.on) await spare(less); };
     window.valleyPace = (v) => { pace = v; };
     window.valleyArrive = (v) => { arrive = v; };
     window.valleyScene = scene;
@@ -772,7 +820,7 @@ async function start() {
     if ((slow > 30 || clock.cost > 30) && lighter()) { slow = 0; clock.cost = clock.stride = 9; rested = 0; kept.write(even); }
     else if (scale < 1 && clock.reads) {
       rested = Math.max(clock.cost, clock.stride) < 13 ? rested + 1 : 0;
-      if (rested > 240 && raised < 4) { raised++; rested = 0; scale = scale > 0.89 ? 1 : scale / 0.9; if (scale > 0.75 && sceneTarget.samples < 4) { sceneTarget.samples = 4; sceneTarget.dispose(); } resize(); kept.write(even); }
+      if (rested > 240 && raised < 8) { raised++; rested = slow = 0; fuller(); kept.write(even); }   /* judged anew from here */
     }
   };
   /* the first pictures build the shaders, out of sight; then the painting comes alive and you walk in */

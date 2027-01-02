@@ -168,6 +168,12 @@ uniform sampler2D uShadow, uShadowR;
 uniform mat4 uShadowM;
 uniform sampler2D uSky, uGround;
 uniform float uSkyOn;
+/* SPARE: for a card that is too slow for all of this, without what is missed least (main.js builds both) */
+#ifdef SPARE
+const int LOOKS = 4;
+#else
+const int LOOKS = 10;
+#endif
 float streamX_(float z){ return 2.6*sin(z*.085)*smoothstep(3.,16.,abs(z)) + 1.2*sin(z*.031+1.)*smoothstep(10.,40.,abs(z)); }
 /* how much open sky a spot sees, from 0 to 1 (gouache.js) */
 float lampsBy = 1.;   /* and whether any lamp stands near enough to light it */
@@ -197,11 +203,11 @@ float shadowAt(vec3 w){
   if(near.x - c.z > -.0008) return cloud;
   float a = .6, s = 0.;   /* the same pattern every frame, so shade never crawls */
   mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
-  for(int i=0;i<10;i++){
-    float r = sqrt((float(i)+.5)/10.), t = float(i)*2.39996;
+  for(int i=0;i<LOOKS;i++){
+    float r = sqrt((float(i)+.5)/float(LOOKS)), t = float(i)*2.39996;
     s += smoothstep(-.0009, .0003, textureLod(uShadow, c.xy + R*vec2(cos(t),sin(t))*r*4.6/4096., 0.).r - c.z + .0011);
   }
-  return s/10.*cloud;
+  return s/float(LOOKS)*cloud;
 }
 /* raises a pattern h (in metres) off a surface, so light catches it */
 vec3 bump(vec3 N, vec3 w, float h){
@@ -219,7 +225,9 @@ vec3 paint(vec3 alb, vec3 N, vec3 w, float sh){
   vec3 X = dFdx(w), Y = dFdy(w), Xb = dFdx(brushAt), Yb = dFdy(brushAt);
   float near = 1.-smoothstep(4.,22.,length(w-cameraPosition));
   vec3 b = strokes(w + brushAt, k, 2.3, X + Xb, Y + Yb)*brush, f = vec3(0.);
+  #ifndef SPARE   /* the finest brushwork */
   if(near > 0.) f = strokes(w*1.13 + 4. + brushAt, k, .62, X*1.13 + Xb, Y*1.13 + Yb)*brush;
+  #endif
   /* poster colour: every stroke a touch lighter or darker, warmer or cooler than the last */
   alb *= 1. + b.x*.40 + (f.x*.24 + f.z*.10)*near;
   alb *= mix(vec3(.93,1.,1.08), vec3(1.08,1.,.91), clamp(.5 + b.y*.9 + f.y*.4*near, 0., 1.));
@@ -234,7 +242,9 @@ vec3 paint(vec3 alb, vec3 N, vec3 w, float sh){
   vec3 c = mix(shade, sun, lit);
   c += alb*alb*vec3(.42,.13,.02)*4.*lit*(1.-lit)*.60;   /* colour warms where light turns to shade */
   float warm = 0.;
+  #ifndef SPARE
   if(lampsBy > .01) for(int i=0;i<10;i++){ vec3 L = uLamps[i] - w; float d2 = dot(L,L); if(d2 < 16.) warm += exp(-d2*.34) * clamp(dot(N, L*inversesqrt(d2+.01))*.6+.55, 0., 1.); }
+  #endif
   c += (alb*vec3(1.25,.70,.27) + vec3(.05,.028,.006)) * warm * mix(.40, .20, lit);
   return c;
 }
