@@ -244,6 +244,27 @@ function place(p) {
   mirrorCam.projectionMatrix.copy(camera.projectionMatrix);
 }
 
+/* How much of the way to the next place may be walked in a second, so that the view never turns faster than TURN nor moves
+   faster than MOVE: the ways are of very different lengths, and some of them turn right round. Measured where you are on it. */
+const TURN = THREE.MathUtils.degToRad(65), MOVE = 13, PARTS = 32, MOST = 0.7;
+let strain = [];   /* one list for each way, made when it is first walked; a new arrangement of the places makes them anew */
+function easy(p) {
+  const i = Math.min(stops.length - 2, Math.max(0, Math.floor(p)));
+  if (!strain[i]) {
+    const was = arrive, list = (strain[i] = []), q = new THREE.Quaternion(), e = new THREE.Vector3();
+    arrive = 0;
+    for (let k = 0; k <= PARTS; k++) {
+      place(i + Math.min(k / PARTS, 0.99999));
+      if (k) list.push(Math.hypot(q.angleTo(camera.quaternion) / TURN, e.distanceTo(camera.position) / MOVE) * PARTS);
+      q.copy(camera.quaternion);
+      e.copy(camera.position);
+    }
+    arrive = was;
+  }
+  const x = Math.min(PARTS - 1, Math.max(0, (p - i) * PARTS - 0.5)), k = Math.floor(x), list = strain[i];
+  return Math.min(MOST, 1 / THREE.MathUtils.lerp(list[k], list[Math.min(PARTS - 1, k + 1)], x - k));
+}
+
 /* Going to a place further off: one flight from where you are to where you are going, over the valley, not by way of the
    places between. Of many curves, the shortest on which the camera meets nothing */
 let trip = null, grid = null;
@@ -269,8 +290,8 @@ function flight(from, turn, to, going = null) {
   const steps = [0];
   q.copy(A);
   for (let i = 1; i <= 200; i++) { bend(p, best.c, i / 200); steps.push(steps[i - 1] + p.distanceTo(q)); q.copy(p); }
-  const time = Math.min(3.4, 1.7 + far * 0.024);
-  return { ...best, steps, to, k: 0, roll: going ? Math.min(2.2, going.length() * time / steps[200]) : 0, turn: turn.clone(), home: turnTo(new THREE.Quaternion(), s.eye, s.aim), time, high: Math.min(0.2, Math.max(0, best.c[1].y - A.y) * 0.016) };
+  const home = turnTo(new THREE.Quaternion(), s.eye, s.aim), time = Math.min(4.8, 2.2 + far * 0.026 + turn.angleTo(home) * 0.45);   /* turning fast is what makes one dizzy */
+  return { ...best, steps, to, k: 0, roll: going ? Math.min(2.2, going.length() * time / steps[200]) : 0, turn: turn.clone(), home, time, high: Math.min(0.2, Math.max(0, best.c[1].y - A.y) * 0.016) };
 }
 const gentle = (k) => k * k * k * (k * (6 * k - 15) + 10);
 const soft = (k) => 0.5 * gentle(k) + 0.5 * k * k * (3 - 2 * k) + trip.roll * k * (1 - k) ** 3 * (1 + 3 * k);   /* roll: the speed it has already */
@@ -314,6 +335,7 @@ function resize() {
   /* a new arrangement of the places needs the loose things moved and the shadows cast again */
   title?.place(...(w / h < 0.9 ? [9.8, 24, 28] : [9.8, 16.6, 36]));
   const shape = tale?.layout(w, h);
+  strain = [];
   if (shape) {
     things.layout(shape);
     if (U.uShadow.value) { castShadows(); openSky(renderer, scene, caster, { small, rest }); }
@@ -721,11 +743,11 @@ async function start() {
     } else {
       /* set off gently, walk, and slow down before the next place */
       const dt = Math.min(0.1, (now - last) / 1000), T = 0.36, w = 2 / T, x = w * dt, ease = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-      const top = (1.25 + 0.9 * Math.abs(progress - valley.stop)) * T, left = Math.min(top, Math.max(-top, progress - valley.stop)), goal = progress - left, pull = (speed + w * left) * dt;
+      const top = easy(progress) * (1 + 0.35 * Math.max(0, Math.abs(progress - valley.stop) - 1)) * T, left = Math.min(top, Math.max(-top, progress - valley.stop)), goal = progress - left, pull = (speed + w * left) * dt;
       speed = (speed - w * pull) * ease;
       progress = goal + (left + pull) * ease;
     }
-    pace = calm.matches ? 0 : Math.max(Math.abs(speed) * 1.5, arrive > 0 ? Math.sin(Math.PI * arrive) * 0.55 : 0);
+    pace = calm.matches ? 0 : Math.max(Math.min(1, Math.abs(speed) * 2.6), arrive > 0 ? Math.sin(Math.PI * arrive) * 0.55 : 0);
     if (trip) pace = Math.sin(Math.PI * trip.k) ** 0.7;
     if (pace < 0.03) pace = 0;
     dirty = false;
