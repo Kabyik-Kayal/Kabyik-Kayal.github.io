@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { U, SUN, SKY_BOX, material, cut, small, breath } from './shared.js';
+import { U, SUN, SKY_BOX, material, cut, small, breath, typefaces, reletter } from './shared.js';
 import { ground, sky, woodland } from './land.js';
 import { massif, forestRidge } from './mountains.js';
 import { clouds, skyName } from './clouds.js';
@@ -785,7 +785,8 @@ async function start() {
   arrived(0.6);
   await rest();
   /* the boards are painted with the page's lettering, so wait for it (but not for ever) */
-  await Promise.race([Promise.all(['Kaisei Decol', 'Zen Maru Gothic'].map((f) => document.fonts.load(`700 40px "${f}"`))).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+  const letters = typefaces();
+  await Promise.race([letters.catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
   title = await skyName(renderer, document.querySelector('#hero h1').textContent.trim(), '"Kaisei Decol", Georgia, serif');
   add(title.mesh, 1);
   valley.load = (map) => renderer.initTexture(map);
@@ -974,6 +975,7 @@ async function start() {
     things.fox.stay();   /* it took all that for walks of yours */
   }
   for (let i = 0; i < 2; i++) { draw(calm.matches ? 6 : performance.now() / 1000); await finished(); }
+  letters.then(reletter).then(() => valley.poke?.()).catch(() => {});   /* the letters may have come since, or still be on their way */
   if (!small) {
     even = (await fit(known)) > 18 && !clock.reads || !!known?.even && lean.on;
     kept.write(even);

@@ -2,7 +2,7 @@
    which is then shaded in flat watercolour bands. Stamping costs almost nothing compared with marching a
    volume every frame, and keeps the crisp billows of a painted sky. */
 import * as THREE from 'three';
-import { material, rng, NOISE_GLSL, breath } from './shared.js';
+import { material, rng, NOISE_GLSL, breath, inked } from './shared.js';
 
 /* puffs in a box A wide and 1 tall: {x, y, r, z} */
 function puffs(kind, A, seed) {
@@ -198,9 +198,9 @@ async function billows(text, font) {
 }
 
 export async function skyName(renderer, text, font) {
-  const W = 1920, H = Math.round(W / NAME_A), g = stamp(renderer, await billows(text, font), NAME_A, W, H);
+  const W = 1920, H = Math.round(W / NAME_A);
   const target = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(), shape = { value: null };
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material(
     `out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }`,
     `uniform sampler2D uG; in vec2 vUv; out vec4 o;
@@ -231,11 +231,17 @@ export async function skyName(renderer, text, font) {
       float halo = smoothstep(0.,.55,wide)*.34*(1.-body);
       float al = body + halo;
       o = vec4(mix(vec3(.16,.42,.74), col, al > 0. ? body/al : 0.), al);
-    }`, { uG: { value: g.texture } })));
-  renderer.setRenderTarget(target);
-  renderer.render(scene, new THREE.Camera());
-  renderer.setRenderTarget(null);
-  g.dispose();
+    }`, { uG: shape })));
+  const paint = async () => {
+    const puffed = await billows(text, font), g = stamp(renderer, puffed, NAME_A, W, H);
+    shape.value = g.texture;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, new THREE.Camera());
+    renderer.setRenderTarget(null);
+    g.dispose();
+  };
+  inked(paint);
+  await paint();
 
   const show = { value: 1 }, geo = new THREE.PlaneGeometry(2, 2);
   const mesh = new THREE.Mesh(geo, material(

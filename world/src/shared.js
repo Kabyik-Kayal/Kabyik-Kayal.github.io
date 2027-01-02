@@ -302,6 +302,18 @@ export async function parted(geometry, mat, cell) {
 /* where a place stands: its own height if it has one (the mill and jetty stand in the water), else the ground's */
 export const footing = (s) => s.y ?? height(s.x, s.z);
 
+/* The boards are painted with the page's own lettering. On a slow line that can come after they are painted: whatever was
+   lettered without it is listed here, and lettered again once it is there */
+const FACES = ['Kaisei Decol', 'Zen Maru Gothic'].map((f) => `700 40px "${f}"`), hasty = new Set();
+export const typefaces = () => Promise.all(FACES.map((f) => document.fonts.load(f)));
+export function inked(draw) {
+  if (!FACES.every((f) => document.fonts.check(f))) hasty.add(draw);
+  return () => hasty.delete(draw);   /* for a board that is taken down before */
+}
+export async function reletter() {
+  for (const draw of hasty) { hasty.delete(draw); await breath(); await draw(); }
+}
+
 /* a 2D canvas kept in ordinary memory. One kept on the graphics card can come back with letters missing, or empty, in some
    browsers, above all when it is handed over to the scene long after it was painted */
 export const pen = (c) => c.getContext('2d', { willReadFrequently: true });

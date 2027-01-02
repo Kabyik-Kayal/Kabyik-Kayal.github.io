@@ -1,7 +1,7 @@
 /* The faces things show in the valley: paper and wood that carry words, and the words themselves, which are laid on last,
    over the finished picture, so that they stay crisp. A page can bend as it is turned, and lie wet on the water. */
 import * as THREE from 'three';
-import { material, NOISE_GLSL, LIGHT_GLSL, pen } from './shared.js';
+import { material, NOISE_GLSL, LIGHT_GLSL, pen, inked } from './shared.js';
 
 /* BEND: a leaf turning about its spine. Its slope runs evenly from uBend.x at the spine to uBend.y at its free edge; the
    corner nearest the reader goes ahead by uBend.z. Points come as (from the spine, 0, towards the reader).
@@ -188,23 +188,26 @@ export function art(src, w, h, border, name, strip, size) {
   t.anisotropy = 8;
   const H = h - strip - border * 2, W = w - border * 2;
   /* as large as fits, over as many lines as it needs */
-  const words = name.split(' '), rows = [];
-  for (let px = size; px > 12; px -= 2) {
-    g.font = `700 ${px}px "Kaisei Decol", Georgia, serif`;
-    rows.length = 0;
-    for (const word of words) {
-      const last = rows[rows.length - 1];
-      if (last && g.measureText(`${last} ${word}`).width < W * 0.96) rows[rows.length - 1] = `${last} ${word}`;
-      else rows.push(word);
+  const words = name.split(' '), rows = [], letter = () => {
+    for (let px = size; px > 12; px -= 2) {
+      g.font = `700 ${px}px "Kaisei Decol", Georgia, serif`;
+      rows.length = 0;
+      for (const word of words) {
+        const last = rows[rows.length - 1];
+        if (last && g.measureText(`${last} ${word}`).width < W * 0.96) rows[rows.length - 1] = `${last} ${word}`;
+        else rows.push(word);
+      }
+      if (rows.length * px * 1.16 < strip && rows.every((r) => g.measureText(r).width < W * 0.96)) {
+        g.fillStyle = '#43232b';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        rows.forEach((r, i) => g.fillText(r, w / 2, h - border * 0.6 - strip / 2 + (i - (rows.length - 1) / 2) * px * 1.16));
+        break;
+      }
     }
-    if (rows.length * px * 1.16 < strip && rows.every((r) => g.measureText(r).width < W * 0.96)) {
-      g.fillStyle = '#43232b';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      rows.forEach((r, i) => g.fillText(r, w / 2, h - border * 0.6 - strip / 2 + (i - (rows.length - 1) / 2) * px * 1.16));
-      break;
-    }
-  }
+  };
+  letter();
+  inked(() => { g.fillStyle = '#f6ead0'; g.fillRect(0, border + H, w, h - border - H); letter(); t.needsUpdate = true; });
   const img = new Image();
   const ready = new Promise((done) => {
     img.onload = () => {

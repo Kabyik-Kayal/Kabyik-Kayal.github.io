@@ -4,7 +4,7 @@
    in front of a face (a shutter, a turning page) still hides it. The page's own elements lie over them, unseen, so links,
    forms, the keyboard and screen readers work as usual. */
 import * as THREE from 'three';
-import { small, rng, fbm, footing, STATIONS, pen, breath } from './shared.js';
+import { small, rng, fbm, footing, STATIONS, pen, breath, inked } from './shared.js';
 import { solid, glow, blown } from './props.js';
 import { leaves, PAGE } from './book.js';
 import { copyOf } from './scribe.js';
@@ -86,7 +86,7 @@ const frame = (color, inset, wide, flower = 0) => (g, w, h) => {
   }
 };
 /* lacquer with gold leaf, for the marquee */
-const lacquer = (name) => canvas(1280, 232, (g, w, h, R) => {
+const gilded = (name) => canvas(1280, 232, (g, w, h, R) => {
   const deep = g.createLinearGradient(0, 0, 0, h);
   deep.addColorStop(0, '#c93f36'); deep.addColorStop(0.45, '#a92a2c'); deep.addColorStop(1, '#801d28');
   g.fillStyle = deep; g.fillRect(0, 0, w, h);
@@ -109,6 +109,12 @@ const lacquer = (name) => canvas(1280, 232, (g, w, h, R) => {
   carve(pen(cut), w, h, (q) => { q.font = '700 122px "Kaisei Decol", Georgia, serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.translate(w / 2, h / 2 + 6); q.scale(1.5, 1); q.fillText(name, 0, 0); }, { wood: board, deep: 9, leaf: [255, 214, 112] });
   g.drawImage(cut, 0, 0);
 });
+
+function lacquer(name) {
+  const map = gilded(name);
+  inked(() => { const anew = gilded(name); pen(map.image).drawImage(anew.image, 0, 0); map.needsUpdate = true; });
+  return map;
+}
 
 /* the words of a label, on nothing, at the size they will be seen */
 const INK = {
@@ -152,7 +158,7 @@ function lettering(el, p, skins) {
     c.width = w; c.height = Math.round(w * p.h / p.w);
     draw();
   };
-  const free = () => { if (icon) icon.onload = null; map.dispose(); };
+  const done = inked(draw), free = () => { done(); if (icon) icon.onload = null; map.dispose(); };
   return { map, size, free };
 }
 
@@ -181,6 +187,8 @@ function etching(name) {
     map.needsUpdate = true;
   };
   draw();
+  const done = inked(draw);
+  map.addEventListener('dispose', done);
   if (MARKS[name]) { mark.onload = () => { draw(); window.valley.poke?.(); }; mark.src = `assets/social/${MARKS[name]}.svg`; }
   return map;
 }
