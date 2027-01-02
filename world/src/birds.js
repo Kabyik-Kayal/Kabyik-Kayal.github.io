@@ -18,7 +18,7 @@ const PERCH = [
   ['games', 2.0, 0.06, 0.85, WHITE_EYE], ['games', 2.4, 0.5, 0.95, WHITE_EYE], ['games', 1.25, 0.06, 0.95, ROBIN, [1.05, 1.105, 0.55]],
   ['blogs', -0.74, 0.69, 0.2, BLUETAIL, [0.78, 0.686, 0.18]], ['blogs', 0.42, 0.33, 1.15, TIT, [0.74, 2.0, -1.2]], ['blogs', -0.3, 0.24, 1.4, LONGTAIL, [0.55, 0.345, -0.8]],
   ['skills', 2.45, 0.15, 0.35, WHITE_EYE], ['skills', 2.1, 0.14, 0.1, WHITE_EYE], ['skills', 3.55, 0.135, 0.5, TIT],
-  ['contact', 2.65, 1.79, 0.15, LONGTAIL], ['contact', -1.95, 0.138, 0.5, ROBIN, [-0.22, 0.51, 0.1]], ['contact', -2.75, 0.52, 0.1, BLUETAIL],
+  ['contact', 2.65, 1.79, 0.15, LONGTAIL], ['contact', -1.95, 0.138, 0.5, ROBIN, [1.27, 0.125, 0.3]], ['contact', -2.75, 0.52, 0.1, BLUETAIL],
 ];
 const FLOCK = 9, SIZE = 0.25;
 
