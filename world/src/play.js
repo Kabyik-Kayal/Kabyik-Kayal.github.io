@@ -1,5 +1,5 @@
 /* What can be touched in the valley, and what answers: the storybook, the mill wheel with its pictures, the
-   picture theatre, the pages adrift on the stream, the wind bells, the sky lantern. Nothing here is labelled; things invite by moving. Each is also
+   picture theatre, the pages adrift on the stream, the wind bells, the letter and its owl. Nothing here is labelled; things invite by moving. Each is also
    a real button with a name, so a keyboard and a screen reader can do all of it. */
 import * as THREE from 'three';
 import { material, footing, splash, streamX, streamHalf, STATIONS, breath } from './shared.js';
@@ -9,6 +9,7 @@ import { makeBook } from './book.js';
 import { art, blink } from './faces.js';
 import { wild } from './wild.js';
 import { race } from './race.js';
+import { makeOwl } from './owl.js';
 import { feel, hand, passes } from './touch.js';
 import { ring, trickle, yip, flowing } from './sound.js';
 
@@ -319,19 +320,16 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   });
   let chimed = 0;
 
-  /* ================= Contact: the letter leaves as a sky lantern ================= */
+  /* ================= Contact: the letter rolls up, and an owl flying by takes it along ================= */
   const post = stand('contact');
-  const sky = new THREE.Group();
-  sky.add(piece('skylantern'), piece('skylantern_glow', lit));
-  sky.visible = false;
-  post.add(sky);
-  /* others already on their way, far up */
+  const owl = makeOwl(gltf.owl, post, toy);
+  /* sky lanterns on their way, far up */
+  const letter = () => tale.place('contact').parts.find((p) => p.letter);
   const ROVERS = 7, rovers = new THREE.InstancedMesh(piece('skylantern_glow').geometry, lit, ROVERS);
   rovers.frustumCulled = false;
   post.add(rovers);
-  let flight = 99;
   document.addEventListener('valley:sent', () => {
-    flight = 0;
+    if (!calm.matches) owl.call(letter(), tall);
     [0, 0.25, 0.5].forEach((d, i) => ring(scale[i * 2], d));
     fox.hop();
     poke();
@@ -503,18 +501,7 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
     }
     if (chimed > t) chimed = t;
 
-    /* the sky lantern carries the letter off, then a fresh sheet appears */
-    flight += dt;
-    const letter = tale.place('contact').parts.find((p) => p.letter);
-    if (letter) {
-      const away = !quick && flight > 0.1 && flight < 8;
-      letter.open += ((away ? 0 : 1) - letter.open) * toward(away ? 4 : 2.2);
-      letter.from.set(letter.home.x, letter.home.y - letter.h * 0.5, 0);
-    }
-    sky.visible = !quick && flight > 0.5 && flight < 14;
-    const rise = Math.max(0, flight - 1.2);
-    sky.position.set(0.86 + Math.sin(rise * 0.9) * 0.12 - rise * 0.42, 2 + rise * rise * 0.09 + rise * 0.28, 0.95 - Math.max(0, rise - 3) * 0.5);
-    sky.scale.setScalar(1.35 * ease(clamp((flight - 0.5) / 0.7, 0, 1)));
+    owl.update(t, quick ? 99 : dt, letter(), tale.place('contact').unit, camera);
     for (let i = 0; i < ROVERS; i++) {
       const k = ((quick ? 0 : t * 0.012) + i / ROVERS) % 1;
       o.position.set(-8 + i * 2.1 + Math.sin(t * 0.3 + i) * 0.5, 2.5 + k * 13, -9 - (i % 3) * 4);
@@ -551,7 +538,7 @@ export async function play(tale, gltf, stops, { calm, still, small, grid }) {
   }
   /* what stands or turns here is solid too: the wheel through a whole turn, the curtains, the shutters */
   async function lay(solid) {
-    const own = new Set([fox.group, fox.coat, fox.shade, life.group, stream.group, sky]), was = wheel.rotation.z;
+    const own = new Set([fox.group, fox.coat, fox.shade, life.group, stream.group, owl.group]), was = wheel.rotation.z;
     const loose = (o) => { if (o.isInstancedMesh || o.isPoints) return true; for (let p = o; p; p = p.parent) if (own.has(p)) return true; return false; };
     await solid.lay(movers, loose);
     for (let i = 1; i < 16; i++) { wheel.rotation.z = was + (i / 16) * TAU; await solid.lay(wheel); }

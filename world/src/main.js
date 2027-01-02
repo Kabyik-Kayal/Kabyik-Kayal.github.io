@@ -729,6 +729,7 @@ async function start() {
     new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL(`../assets/world${small ? '-small' : ''}.glb`, import.meta.url).href, (e) => arrived(0.2 * Math.min(1, e.loaded / (e.total || (small ? 1.7e6 : 3.6e6))))),
     fetch(new URL('../assets/anchors.json', import.meta.url)).then((r) => r.json()),
     fetch(new URL('../assets/fox.bin', import.meta.url)).then((r) => r.arrayBuffer()),
+    new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL('../assets/owl.glb', import.meta.url).href).catch(() => null),   /* without it a letter is sent, and stays where it hangs */
   ]);
   const list = query.has('all') ? null : fetch(new URL(`../assets/sight${small ? '-small' : ''}.json`, import.meta.url)).then((r) => r.json()).catch(() => null);   /* without it everything is drawn */
   const firm = [], stays = (group) => { firm.push(group); return group; };
@@ -760,8 +761,9 @@ async function start() {
   await breath();
   compile();
 
-  const [gltf, anchors, fox] = await coming;
+  const [gltf, anchors, fox, owl] = await coming;
   gltf.fox = fox;
+  gltf.owl = owl;
   draco.dispose();
   const built = await props(gltf, anchors, DETAIL);
   stays(add(built.group, 0));

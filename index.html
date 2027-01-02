@@ -47,7 +47,7 @@
       let view; try { view = localStorage.getItem('view'); } catch { /* private browsing */ }
       if (view !== 'plain' && !new URLSearchParams(location.search).has('plain')) {
         const draco = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/';
-        for (const href of [`world/assets/range${size}.bin.gz`, `world/assets/world${size}.glb`, `world/assets/sight${size}.json`, 'world/assets/anchors.json', 'world/assets/fox.bin', `${draco}draco_wasm_wrapper.js`, `${draco}draco_decoder.wasm`])
+        for (const href of [`world/assets/range${size}.bin.gz`, `world/assets/world${size}.glb`, `world/assets/sight${size}.json`, 'world/assets/anchors.json', 'world/assets/fox.bin', 'world/assets/owl.glb', `${draco}draco_wasm_wrapper.js`, `${draco}draco_decoder.wasm`])
           document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low', href }));
       }
     }</script>
@@ -61,6 +61,7 @@
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
     <link rel="modulepreload" href="world/src/main.js">
     <link rel="modulepreload" href="world/src/birds.js">
+    <link rel="modulepreload" href="world/src/owl.js">
     <link rel="modulepreload" href="world/src/book.js">
     <link rel="modulepreload" href="world/src/breeze.js">
     <link rel="modulepreload" href="world/src/butterflies.js">

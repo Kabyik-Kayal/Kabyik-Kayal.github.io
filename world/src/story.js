@@ -189,6 +189,13 @@ function etching(name) {
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const PLANE = new THREE.PlaneGeometry(1, 1);
 const RIPPLED = new THREE.PlaneGeometry(1, 1, 22, 28);
+const CURLING = new THREE.PlaneGeometry(1, 1, 1, 220);
+/* boards nailed across a frame, each sawn from another part of the trunk */
+const PLANKS = mergeGeometries([0.08, 0.42, 0.2, 0.5, 0.02, 0.33].map((from, i) => {
+  const g = new THREE.BoxGeometry(1, 0.982 / 6, 1).translate(0, (i - 2.5) / 6, 0), uv = g.attributes.uv;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, from + uv.getX(k) * 0.48, 0.1 * (i % 3) + uv.getY(k) * 0.7);
+  return g;
+}));
 const BALL = new THREE.SphereGeometry(0.5, 16, 10);
 /* a card with rounded corners, r pixels at its real size; thick: a slab of it */
 const cards = new Map();
@@ -440,8 +447,11 @@ export async function story(stops, post, gltf) {
         for (const y of [-1, 1]) front(BOX, mats.wood, p.w + 14, 9, 8, 2).position.y = y * (p.h / 2 + 3);
         z = 2;
       } else if (p.kind === 'paper') {
-        front(BOX, mats.dark, p.w + 30, p.h + 30, 14, -9);
-        front(PLANE, mats.paper, p.w, p.h, 1, 1);
+        front(BOX, mats.dark, p.w + 30, p.h + 30, 12, -10);
+        front(PLANKS, mats.dark, p.w + 8, p.h, 2, -3);
+        p.curl = { uCurl: { value: new THREE.Vector3(0, 1, p.h) } };   /* the sheet rolls up when it is sent (owl.js); the frame stays */
+        shapeOf = CURLING;
+        p.sheet = front(CURLING, face(skins.paper, undefined, p.curl), p.w, p.h, 1, 1);
         for (const y of [1, -1]) front(BOX, mats.wood, p.w + 46, 18, 22, -2).position.y = y * (p.h / 2 + 11);
         z = 2;
       } else if (p.kind === 'page') {
@@ -487,7 +497,7 @@ export async function story(stops, post, gltf) {
         z = 4;
       }
       const words = p.kind in INK ? lettering(el, p, skins) : ['window', 'paper', 'page'].includes(p.kind) ? copyOf(el, p) : null;
-      const gap = words && front(shapeOf, p.kind === 'page' ? dripping(post, skins.leaf, words.map, p.wet) : laid(post, words.map), p.w, p.h, 1, z);
+      const gap = words && front(shapeOf, p.kind === 'page' ? dripping(post, skins.leaf, words.map, p.wet) : laid(post, words.map, p.curl), p.w, p.h, 1, z);
       if (p.shut) body.traverse((m) => m.layers.set(2));   /* it moves, so it casts no fixed shadow */
       gap?.layers.set(3);
       /* open: how far a page has been taken up; from, lie: where and how it lies on the water until then, in board units */
@@ -619,7 +629,7 @@ export async function story(stops, post, gltf) {
     let spare = all ? 99 : 1;
     for (const s of live) for (const p of s.parts) {
       p.words?.tick?.(now);
-      if (p.words?.stale && !p.hide && (Math.abs(progress - s.index) < 0.6 || spare-- > 0)) p.words.draw();
+      if (p.words?.stale && !p.hide && !p.held && (Math.abs(progress - s.index) < 0.6 || spare-- > 0)) p.words.draw();
     }
     for (const s of live) {
       const near = Math.abs(progress - s.index) < 0.3;
@@ -681,7 +691,7 @@ export async function story(stops, post, gltf) {
         /* turned away, or edge on */
         const facing = (corners[1].x - corners[0].x) * (corners[3].y - corners[0].y) - (corners[1].y - corners[0].y) * (corners[3].x - corners[0].x);
         const off = !p.holder.visible || behind || facing < 60 || Math.max(...xs) < 0 || Math.min(...xs) > vw || Math.max(...ys) < 0 || Math.min(...ys) > vh;
-        const shut = p.wet && p.open < 0.3;
+        const shut = p.away || (p.wet && p.open < 0.3);
         for (const m of p.fine) m.visible = away < 8;
         if (p.gap) p.gap.visible = !off && !p.sealed && !shut && away < 8;
         put(p, 'visibility', p.holder.visible && !shut ? 'visible' : 'hidden');

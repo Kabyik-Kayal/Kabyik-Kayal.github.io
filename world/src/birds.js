@@ -23,7 +23,7 @@ const PERCH = [
 const FLOCK = 9, SIZE = 0.25;
 
 /* body, and the folded and open wings with their mirror images, as one shape. aWing: 0 body, 1 open, 2 folded; the sign is the side */
-function assemble(gltf, names) {
+export function assemble(gltf, names) {
   const pos = [], nor = [], plan = [], wing = [], idx = [];
   for (const [name, kind] of names) {
     const g = gltf.scene.getObjectByName(name).geometry;

@@ -5,13 +5,17 @@ import { material, NOISE_GLSL, LIGHT_GLSL, pen } from './shared.js';
 
 /* BEND: a leaf turning about its spine. Its slope runs evenly from uBend.x at the spine to uBend.y at its free edge; the
    corner nearest the reader goes ahead by uBend.z. Points come as (from the spine, 0, towards the reader).
-   WAVE: a sheet riding on the stream, more or less (uAfloat). */
+   WAVE: a sheet riding on the stream, more or less (uAfloat).
+   CURL: a sheet rolled up from its foot: how much of it is on the roll, how thick that is, and how high the sheet. */
 const VERT = `out vec3 vW; out vec3 vN; out vec2 vUv;
 #ifdef BEND
 uniform vec4 uBend; uniform vec3 uLeaf;
 #endif
 #ifdef WAVE
 uniform float uAfloat, uTime, uPhase;
+#endif
+#ifdef CURL
+uniform vec3 uCurl;
 #endif
 void main(){ vec3 p = position, n = normal; vUv = uv;
   #ifdef BEND
@@ -25,6 +29,10 @@ void main(){ vec3 p = position, n = normal; vUv = uv;
   p.z += (h*3.4 + e*13.)*uAfloat;
   n = normalize(vec3(-cos(q.x+s)*.13 - e*.9*sign(uv.x-.5), -cos(q.y*.8-s*1.2+q.x*.4)*.13 - e*.9*sign(uv.y-.5), 1.)*vec3(uAfloat,uAfloat,1.));
   #endif
+  #ifdef CURL
+  float turn = max(uCurl.x - (p.y+.5)*uCurl.z, 0.)/uCurl.y, r = uCurl.y*max(1.-.03*turn, .4);
+  if(turn > 0.){ p.y = (uCurl.x - r*sin(turn))/uCurl.z - .5; p.z += uCurl.y - r*cos(turn); n = vec3(0., sin(turn)/uCurl.z, cos(turn)); }
+  #endif
   vec4 w = modelMatrix*vec4(p,1.); vW = w.xyz; vN = normalize(mat3(modelMatrix)*n);
   gl_Position = projectionMatrix*viewMatrix*w; }`;
 
@@ -36,13 +44,18 @@ export const timber = (map) => material(VERT,
     vec3 c = paint(texture(map, vUv).rgb, N, vW, mix(1., shadowAt(vW + N*.03), .6));
     o = vec4(haze(c, vW), 1.); }`, { map: { value: map } }, { side: THREE.DoubleSide });
 
+const shaped = (bend) => ({ [bend.uCurl ? 'CURL' : 'BEND']: 1 });
 /* faces that carry words are lit gently and never thrown into shadow */
 export const face = (map, lit = { value: 0 }, bend = null) => material(VERT,
   `uniform float uClipY, uLit; uniform vec3 uSun; uniform sampler2D map; in vec3 vW; in vec3 vN; in vec2 vUv; out vec4 o;
   void main(){ if(vW.y < uClipY) discard;
     float lit = smoothstep(-.2, .5, dot(normalize(vN), uSun));
-    o = vec4(texture(map, vUv).rgb * mix(vec3(.91,.89,.96), vec3(1.02,1.,.96), lit)*(1. + uLit*.16), 1.); }`,
-  { map: { value: map }, uLit: lit, ...bend }, bend ? { defines: { BEND: 1 }, side: THREE.FrontSide } : {});
+    o = vec4(texture(map, vUv).rgb * mix(vec3(.91,.89,.96), vec3(1.02,1.,.96), lit)*(1. + uLit*.16), 1.);
+    #ifdef CURL
+    if(!gl_FrontFacing) o.rgb = vec3(.99,.95,.85)*mix(vec3(.66,.62,.72), vec3(1.03,1.,.95), smoothstep(-.5,.7, dot(normalize(-vN), uSun)));   /* its blank back, round the roll */
+    #endif
+  }`,
+  { map: { value: map }, uLit: lit, ...bend }, bend ? { defines: shaped(bend), side: bend.uCurl ? THREE.DoubleSide : THREE.FrontSide } : {});
 
 const OVER = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 /* shows only where this face is the nearest thing, give or take uNear_ */
@@ -51,8 +64,15 @@ const NEAREST = `uniform sampler2D uDepth; uniform vec2 uRes; uniform float uNea
 const seen = (post, slack) => ({ uDepth: post.uDepth, uRes: post.uRes, uNear: post.uNear, uFar: post.uFar, uSlack: { value: slack } });
 export const laid = (post, map, bend = null) => material(VERT,
   `${NEAREST} uniform sampler2D map; in vec2 vUv; out vec4 o;
-  void main(){ if(hidden()) discard; o = texture(map, vUv, -.6); }`, { map: { value: map }, ...seen(post, bend ? 0.0012 : 0.05), ...bend },
-  { ...OVER, ...(bend ? { defines: { BEND: 1 }, side: THREE.FrontSide } : {}) });
+  #ifdef CURL
+  uniform vec3 uCurl;
+  #endif
+  void main(){ if(hidden()) discard;
+    #ifdef CURL
+    if(vUv.y*uCurl.z < uCurl.x) discard;   /* rolled in */
+    #endif
+    o = texture(map, vUv, -.6); }`, { map: { value: map }, ...seen(post, bend && !bend.uCurl ? 0.0012 : 0.05), ...bend },
+  { ...OVER, ...(bend ? { defines: shaped(bend), side: THREE.FrontSide } : {}) });
 
 /* ---- a post as it drifts by: a printed sheet soaked by the stream. Taken up, it becomes the page (skin) to be read ---- */
 const DAMP = `
