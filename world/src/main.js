@@ -222,7 +222,7 @@ function place(p) {
   back(via, b, 5);
   eye.addScaledVector(via, i2).addScaledVector(b.eye, j);
   eye.y += Math.sin(Math.PI * f) * (b.lift || 0);
-  if (arrive && i === 0) { back(via, a, 6.5 * arrive * (1 - e)); eye.add(via).sub(a.eye); eye.y += 1.3 * arrive * (1 - e); }
+  if (arrive && p < 0.5) { const k = 2 * f, steps = arrive * (1 - k * k * (3 - 2 * k)); back(via, a, 6.5 * steps); eye.add(via).sub(a.eye); eye.y += 1.3 * steps; }
   turnTo(turnA, a.eye, a.aim);
   turnTo(turnB, b.eye, b.aim);
   camera.position.copy(eye);
@@ -896,7 +896,7 @@ async function start() {
     /* load limit: standing still, 60 pictures a second only where they are cheap, else 30, so the card rests at least half
        the time. It may work harder for the second or two of walking, where a low pace is seen as stutter.
        Always a whole number of screen refreshes apart: an uneven pace looks like stumbling */
-    if (arrive) { const k = Math.min(1, Math.max(0, (now - opened - 900) / 4200)); arrive = 1 - k * k * k * (k * (6 * k - 15) + 10); }
+    if (arrive) { const k = Math.min(1, Math.max(0, (now - opened - 900) / 4200)); arrive = progress > 0.5 ? 0 : 1 - k * k * k * (k * (6 * k - 15) + 10); }   /* past the half of the way nothing is left of it, see place() */
     const goal = calm.matches ? valley.stop : walked(valley.stop);
     if (valley.leap) {
       valley.leap = false;
