@@ -710,7 +710,7 @@ function castShadows() {
 const rest = async (ms = 8) => { await finished(); await new Promise((r) => setTimeout(r, ms)); };
 
 /* the washes on the opening page follow what has come */
-const arrived = (part) => valley.arrived?.(part);
+const arrived = (part) => { valley.part = part; valley.arrived?.(part); };
 
 /* hands the card's driver the shaders of all that stands so far, to build off to the side */
 function compile() {

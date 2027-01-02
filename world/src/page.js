@@ -50,7 +50,6 @@
     let done = 0;
     /* how much has arrived, 0 to 1 */
     valley.arrived = (part) => {
-      valley.part = part;
       const n = Math.min(blots.length, Math.floor(part * blots.length + 0.001));
       while (done < n) { blots[done].forEach((e) => e.classList.add('on')); done++; }
     };
@@ -236,10 +235,11 @@
 
     /* The valley can be long in coming, or never come. After a few seconds the book is held out, and after a while the page opens
        by itself; the valley goes on arriving behind it. Only what is seen counts as waiting. Once its parts are here it is only
-       being built, and gets twice the time */
+       being built, and gets twice the time. Whoever goes back to the valley before it has come waits anew */
     let waited = 0;
     const waiting = setInterval(() => {
-      if (root.classList.contains('ready') || root.classList.contains('plain')) return clearInterval(waiting);
+      if (root.classList.contains('ready') || valley.failed) return clearInterval(waiting);
+      if (root.classList.contains('plain')) { waited = 0; root.classList.remove('slow'); return; }
       if (document.hidden) return;
       waited++;
       if (waited >= 4) root.classList.add('slow');
